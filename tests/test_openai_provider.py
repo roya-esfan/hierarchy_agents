@@ -8,25 +8,28 @@ TOOL = {"name": "report_analysis", "description": "Your analysis.",
         "input_schema": {"type": "object", "properties": {"outcome": {"type": "string"}}}}
 
 
-class FakeCompletions:
-    def __init__(self, messages):
-        self.messages, self.calls = list(messages), []
+class FakeResponses:
+    """Stands in for client.responses: returns the prepared outputs one call at a time."""
+    def __init__(self, outputs):
+        self.outputs, self.calls = list(outputs), []
 
     def create(self, **kw):
         self.calls.append(kw)
-        return NS(usage=NS(prompt_tokens=100, completion_tokens=20),
-                  choices=[NS(finish_reason="tool_calls", message=self.messages.pop(0))])
+        output = self.outputs.pop(0)
+        text = "".join(getattr(item, "text", "") for item in output)
+        return NS(usage=NS(input_tokens=100, output_tokens=20), status="completed", incomplete_details=None,
+                  output=output, output_text=text)
 
 
-def provider(*messages):
+def provider(*outputs):
     p = llm.OpenAIProvider.__new__(llm.OpenAIProvider)
     p.model, p.max_tokens, p.temperature, p.force_tool, p.debrief_max_tokens = "gpt-test", 1000, None, True, 500
-    p.client = NS(chat=NS(completions=FakeCompletions(messages)))
+    p.client = NS(responses=FakeResponses(outputs))
     return p
 
 
 def tool_call(arguments):
-    return NS(content=None, tool_calls=[NS(function=NS(name="report_analysis", arguments=json.dumps(arguments)))])
+    return [NS(type="reasoning"), NS(type="function_call", name="report_analysis", arguments=json.dumps(arguments))]
 
 
 def test_models_are_matched_to_openai():
@@ -40,13 +43,14 @@ def test_act_returns_the_tool_arguments_and_forces_the_tool():
     action, info = p.act("system", "prompt", TOOL)
     assert action == {"outcome": "Solved."} and info["feil"] is None
     assert info["inn"] == 100 and info["ut"] == 20 and info["kall"] == 1
-    call = p.client.chat.completions.calls[0]
-    assert call["tool_choice"]["function"]["name"] == "report_analysis"
-    assert call["messages"][0] == {"role": "system", "content": "system"}
+    call = p.client.responses.calls[0]
+    assert call["tool_choice"] == {"type": "function", "name": "report_analysis"}
+    assert call["tools"][0]["strict"] is False
+    assert call["instructions"] == "system" and call["input"] == "prompt"
 
 
 def test_act_tries_once_more_when_the_tool_is_not_used():
-    p = provider(NS(content="Let me think.", tool_calls=None), tool_call({"outcome": "Failed."}))
+    p = provider([NS(type="message", text="Let me think.")], tool_call({"outcome": "Failed."}))
     action, info = p.act("system", "prompt", TOOL, reminder="Use the tool.")
     assert action == {"outcome": "Failed."} and info["kall"] == 2
-    assert p.client.chat.completions.calls[1]["messages"][1]["content"].endswith("Use the tool.")
+    assert p.client.responses.calls[1]["input"].endswith("Use the tool.")

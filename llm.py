@@ -212,7 +212,8 @@ class GoogleProvider:
 # ----------------------------------------------------------------------------- OpenAI
 
 class OpenAIProvider:
-    """GPT models through the OpenAI API (Chat Completions). Key: OPENAI_API_KEY."""
+    """GPT models through the OpenAI Responses API. Key: OPENAI_API_KEY.
+    (Newer reasoning models only accept function tools through the Responses API.)"""
     key_names = ("OPENAI_API_KEY",)
 
     def __init__(self, model, max_tokens=8000, temperature=None, force_tool=True, debrief_max_tokens=4000):
@@ -225,36 +226,35 @@ class OpenAIProvider:
         if self.temperature is not None:
             kw["temperature"] = self.temperature
         info["kall"] += 1
-        r = self.client.chat.completions.create(
-            model=self.model, max_completion_tokens=max_tokens,
-            messages=[{"role": "system", "content": system}, {"role": "user", "content": prompt}], **kw)
+        r = self.client.responses.create(model=self.model, instructions=system, input=prompt,
+                                         max_output_tokens=max_tokens, **kw)
         if r.usage:
-            info["inn"] += r.usage.prompt_tokens or 0
-            info["ut"] += r.usage.completion_tokens or 0
-        choice = r.choices[0]
-        info["stopp"] = choice.finish_reason
-        info["avkuttet"] += int(choice.finish_reason == "length")
-        return choice.message
+            info["inn"] += r.usage.input_tokens or 0
+            info["ut"] += r.usage.output_tokens or 0
+        incomplete = getattr(r, "incomplete_details", None)
+        info["stopp"] = getattr(incomplete, "reason", None) or r.status
+        info["avkuttet"] += int(info["stopp"] == "max_output_tokens")
+        return r
 
     def act(self, system, prompt, tool, reminder=""):
         info = _info(self.model)
-        function = {"type": "function", "function": {
-            "name": tool["name"], "description": tool["description"], "parameters": tool["input_schema"]}}
-        kw = {"tools": [function]}
+        # strict=False: the tool schemas in this kit are not written for OpenAI's strict mode
+        kw = {"tools": [{"type": "function", "name": tool["name"], "description": tool["description"],
+                         "parameters": tool["input_schema"], "strict": False}]}
         if self.force_tool:
-            kw["tool_choice"] = {"type": "function", "function": {"name": tool["name"]}}
+            kw["tool_choice"] = {"type": "function", "name": tool["name"]}
         content = prompt
         for _ in range(2):  # one more try if the model answers without the tool
             try:
-                message = self._call(self.max_tokens, system, content, info, **kw)
+                r = self._call(self.max_tokens, system, content, info, **kw)
             except Exception as e:
                 info["feil"] = f"{type(e).__name__}: {e}"
                 return {}, info
-            info["tekst"] += message.content or ""
-            for call in message.tool_calls or []:
-                if call.function.name == tool["name"]:
+            info["tekst"] += r.output_text or ""
+            for item in r.output or []:
+                if item.type == "function_call" and item.name == tool["name"]:
                     try:
-                        return json.loads(call.function.arguments or "{}"), info
+                        return json.loads(item.arguments or "{}"), info
                     except ValueError as e:
                         info["feil"] = f"the tool arguments were not valid JSON: {e}"
                         return {}, info
@@ -265,11 +265,11 @@ class OpenAIProvider:
     def reply(self, system, prompt):
         info = _info(self.model)
         try:
-            message = self._call(self.debrief_max_tokens, system, prompt, info)
+            r = self._call(self.debrief_max_tokens, system, prompt, info)
         except Exception as e:
             info["feil"] = f"{type(e).__name__}: {e}"
             return "", info
-        return message.content or "", info
+        return r.output_text or "", info
 
 
 # ----------------------------------------------------------------------------- registry
