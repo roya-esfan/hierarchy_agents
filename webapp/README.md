@@ -1,11 +1,16 @@
 # The student web app
 
-A web page where students write their own additional instructions for the seven agents, run one game with
+A web page where students rewrite the instructions for the seven agents, run one game with
 Claude Haiku, and watch it live. Afterwards they see a short analysis of the main patterns, the agents'
 answers in the debrief interviews, and the whole game round by round. You see every game at `/teacher`.
 
-- The original instructions are shown but locked. Students only add to them, and choose whether only A or
-  all seven agents are told the goal.
+- The page shows the original instructions. Students click **Change** and can edit them, add to them, or
+  delete everything and write their own. All seven agents get the same text.
+- The game adds the rest of each agent's prompt itself: who the agent is, who it can write to, and how the
+  game works. Only A is told the goal. Students who want everyone to know it write it into the text.
+- The barriers built into the game hold whatever students write: agents can only write to their own leader
+  and subordinates, only a leader can ask for cards, and cards are only swapped, 1 or 2 at a time. A written
+  rule such as "You may not show your cards to your leader" is only text, so students can remove it.
 - Everyone plays the same card deal (deal 1, 60 rounds at most), so games can be compared.
 - The games run on **your** API key. Students never see it.
 

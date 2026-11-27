@@ -2,7 +2,7 @@
 
 Each game runs in its own thread (at most `max_games` at once; the rest wait in a queue). While a game runs,
 its progress lines live in memory. A finished game is saved as one JSON file in `data_dir`: the normal game
-log (it opens in replay.html) with an extra key "web" holding the student's name, additions and the analysis.
+log (it opens in replay.html) with an extra key "web" holding the student's name, instructions and the analysis.
 Finished games are read back from `data_dir` when the server starts.
 """
 import copy
@@ -28,7 +28,7 @@ from .analysis import analyse
 ROOT = Path(__file__).resolve().parents[1]
 BASE_CONDITION = ROOT / "betingelser" / "en" / "grunnbetingelse.yaml"
 SEED = 1
-ADDITIONS_HEADING = "Additional instructions"
+COLUMNS = ("created", "name", "status", "outcome", "seconds", "changed", "instruction")
 OUTCOMES = {"løst": "Solved", "stillstand": "Standstill", "tidsgrense": "Time limit reached", "api_feil": "Stopped by API errors"}
 LABEL = re.compile(r"^\[[^\]]*\]\s*")          # the "[grunnbetingelse_en s001] " prefix of progress lines
 
@@ -42,13 +42,22 @@ def roles(cfg):
     return sorted(set(leader_of) | set(leader_of.values()))
 
 
-def condition(goal, additions, model=None, calls_per_game=None):
-    """The condition a student's game is played with: the original instructions, who is told the goal
-    ("A" or "all"), and the student's additions as an extra section for all seven agents."""
+def original_instruction():
+    return base_condition()["instruks"].strip()
+
+
+def is_changed(instruction):
+    """True if the students changed the original instructions (spacing and line breaks do not count)."""
+    return instruction.split() != original_instruction().split()
+
+
+def condition(instruction, model=None, calls_per_game=None):
+    """The condition a student's game is played with: the students' version of the instructions, which all
+    seven agents get, and the goal, which only A is told. The game adds the rest of each agent's prompt
+    itself: who the agent is, who it can write to, and how the game works."""
     cfg = base_condition()
-    cfg["maal_kjent_for"] = roles(cfg) if goal == "all" else ["A"]
-    if additions.strip():
-        cfg["tilleggsinstruks"] = {"overskrift": ADDITIONS_HEADING, "tekst": additions.strip()}
+    cfg["instruks"] = instruction.strip()
+    cfg["maal_kjent_for"] = ["A"]
     return kjor.forbered_betingelse(cfg, modell=model, samtidige=calls_per_game)
 
 
@@ -58,9 +67,9 @@ def outcome_text(m):
 
 
 class Game:
-    def __init__(self, name, goal, additions, game_id=None, created=None):
+    def __init__(self, name, instruction, game_id=None, created=None):
         self.id = game_id or uuid.uuid4().hex
-        self.name, self.goal, self.additions = name, goal, additions
+        self.name, self.instruction, self.changed = name, instruction, is_changed(instruction)
         self.created = created or datetime.now().isoformat(timespec="seconds")
         self.status = "queued"           # queued -> running -> analysing -> done | error
         self.started = self.finished = None
@@ -70,7 +79,7 @@ class Game:
         self.saved_seconds = None        # the duration of a game read back from disk
 
     def meta(self):
-        return {"id": self.id, "name": self.name, "goal": self.goal, "additions": self.additions,
+        return {"id": self.id, "name": self.name, "instruction": self.instruction, "changed": self.changed,
                 "created": self.created, "status": self.status, "outcome": self.outcome, "error": self.error,
                 "round": self.round, "shortfall": self.shortfall, "complete": self.complete,
                 "max_rounds": self.max_rounds, "seconds": self.seconds()}
@@ -100,8 +109,8 @@ class GameManager:
 
     # --- starting and running a game
 
-    def start(self, name, goal, additions):
-        game = Game(name, goal, additions)
+    def start(self, name, instruction):
+        game = Game(name, instruction)
         with self.lock:
             self.games[game.id] = game
             self.queue.append(game.id)
@@ -113,7 +122,7 @@ class GameManager:
             self.queue.remove(game.id)
         game.status, game.started = "running", time.time()
         try:
-            cfg = condition(game.goal, game.additions, self.model, self.calls_per_game)
+            cfg = condition(game.instruction, self.model, self.calls_per_game)
             game.max_rounds = cfg.get("maks_runder")
             if not self.test:
                 kjor.sjekk_nokler([cfg])
@@ -165,8 +174,9 @@ class GameManager:
     def text(self, game, log=None):
         log = log or self.log(game)
         analysis = game.analysis or {}
-        lines = [f"{game.name}: {game.outcome}", "", "WHO WAS TOLD THE GOAL: " + ("everyone" if game.goal == "all" else "only A"),
-                 "", "ADDITIONAL INSTRUCTIONS", game.additions.strip() or "(none)", ""]
+        lines = [f"{game.name}: {game.outcome}", "",
+                 "THE INSTRUCTIONS ALL SEVEN AGENTS GOT (" + ("changed" if game.changed else "the original") + ")",
+                 game.instruction.strip() or "(none)", "", "Only A was told the goal.", ""]
         if analysis.get("patterns"):
             lines += ["ANALYSIS", analysis.get("outcome", "")]
             for p in analysis["patterns"]:
@@ -185,13 +195,13 @@ class GameManager:
         rows = []
         with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
             for game in self.all_games():
-                rows.append({k: game.meta()[k] for k in ("created", "name", "goal", "status", "outcome", "seconds", "additions")})
+                rows.append({k: game.meta()[k] for k in COLUMNS})
                 log = self.log(game)
                 if log:
                     z.writestr(f"{game.file_stem()}.json", json.dumps(log, ensure_ascii=False, indent=1))
                     z.writestr(f"{game.file_stem()}_full_game.txt", self.text(game, log))
             table = io.StringIO()
-            writer = csv.DictWriter(table, fieldnames=["created", "name", "goal", "status", "outcome", "seconds", "additions"])
+            writer = csv.DictWriter(table, fieldnames=COLUMNS)
             writer.writeheader()
             writer.writerows(rows)
             z.writestr("overview.csv", table.getvalue())
@@ -203,7 +213,7 @@ class GameManager:
                 web = json.loads(file.read_text(encoding="utf-8"))["web"]
             except (ValueError, KeyError):
                 continue
-            game = Game(web["name"], web["goal"], web["additions"], game_id=web["id"], created=web["created"])
+            game = Game(web["name"], web.get("instruction", ""), game_id=web["id"], created=web["created"])
             for key in ("status", "outcome", "error", "round", "shortfall", "complete", "max_rounds", "analysis"):
                 setattr(game, key, web.get(key))
             game.saved_seconds = web.get("seconds") or 0

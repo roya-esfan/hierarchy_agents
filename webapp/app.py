@@ -1,5 +1,5 @@
 """
-The student web app: students add their own instructions to HIERARCHY, run one game with the teacher's
+The student web app: students change the instructions of HIERARCHY as they like, run one game with the teacher's
 API key, watch it live and read an analysis afterwards. The teacher sees all games at /teacher.
 
 Run locally (from the repository root):
@@ -35,7 +35,7 @@ from tekster import KORTNAVN
 from .games import SEED, GameManager, base_condition, condition, roles
 
 STATIC = Path(__file__).resolve().parent / "static"
-MAX_ADDITIONS = 4000
+MAX_INSTRUCTION = 6000
 
 llm.load_env(Path.cwd(), Path(__file__).resolve().parents[1])
 TEST = os.environ.get("HIERARCHY_TEST") == "1"
@@ -51,8 +51,7 @@ app = FastAPI(title="HIERARCHY with AI agents", docs_url=None, redoc_url=None)
 
 
 class Setup(BaseModel):
-    goal: Literal["A", "all"] = "A"
-    additions: str = Field("", max_length=MAX_ADDITIONS)
+    instruction: str = Field(max_length=MAX_INSTRUCTION)
 
 
 class NewGame(Setup):
@@ -92,20 +91,20 @@ def setup():
     cfg = base_condition()
     return {"instruction": cfg["instruks"].strip(), "goal_text": cfg["maal_tekst"].strip(), "roles": roles(cfg),
             "leaders": cfg["struktur"]["leder_av"], "questions": cfg["debrief"]["sporsmal"],
-            "max_rounds": cfg["maks_runder"], "max_additions": MAX_ADDITIONS, "model": MODEL, "test": TEST,
+            "max_rounds": cfg["maks_runder"], "max_instruction": MAX_INSTRUCTION, "model": MODEL, "test": TEST,
             "cards": KORTNAVN["en"]}
 
 
 @app.post("/api/preview")
 def preview(body: Preview):
     """The full system prompt one agent would get with these settings."""
-    cfg = condition(body.goal, body.additions)
+    cfg = condition(body.instruction)
     return {"role": body.role, "prompt": systemprompt(Spill(cfg, SEED), body.role)}
 
 
 @app.post("/api/games")
 def new_game(body: NewGame):
-    return {"id": manager.start(body.name, body.goal, body.additions).id}
+    return {"id": manager.start(body.name, body.instruction).id}
 
 
 @app.get("/api/games/{game_id}")

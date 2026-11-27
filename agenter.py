@@ -42,10 +42,12 @@ def systemprompt(spill, r):
     v = verktoynavn(spill)
     deler = [t("intro", n=len(spill.roller), r=r)]
 
-    instruks = t("h_instruks") + "\n" + cfg["instruks"].strip()
+    instruks = [cfg["instruks"].strip()]
     if r in (cfg.get("maal_kjent_for") or []):
-        instruks += "\n" + cfg["maal_tekst"].strip()
-    deler.append(instruks)
+        instruks.append(cfg["maal_tekst"].strip())
+    instruks = "\n".join(x for x in instruks if x)
+    if instruks:
+        deler.append(t("h_instruks") + "\n" + instruks)
 
     leder = spill.leder_av.get(r)
     under = spill.underordnede[r]

@@ -2,10 +2,13 @@
 "use strict";
 
 const LAST_GAME = "hierarchy.lastGame";
-const remember = {
-  get() { try { return JSON.parse(localStorage.getItem(LAST_GAME)); } catch (_) { return null; } },
-  set(game) { try { localStorage.setItem(LAST_GAME, JSON.stringify(game)); } catch (_) { /* storage blocked */ } },
-};
+const DRAFT = "hierarchy.draft";
+const stored = (key) => ({
+  get() { try { return JSON.parse(localStorage.getItem(key)); } catch (_) { return null; } },
+  set(value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) { /* storage blocked */ } },
+});
+const remember = stored(LAST_GAME);
+const draft = stored(DRAFT);          // the student's own version of the instructions, kept between visits
 
 let setup = null;
 let watching = null;   // the game id the page is following
@@ -23,8 +26,11 @@ async function start() {
       `<p class="error">The game server is not answering (${esc(e.message)}). Reload the page in a minute.</p>`);
     return;
   }
-  $("instruction").textContent = setup.instruction;
   $("goal-text").textContent = `“${setup.goal_text}”`;
+  const own = draft.get();
+  $("instruction").value = typeof own === "string" ? own : setup.instruction;
+  if (isChanged()) startEditing(false);
+  fitText();
   $("preview-role").innerHTML = setup.roles.map((r) => `<option${r === "D" ? " selected" : ""}>${r}</option>`).join("");
   route();
 }
@@ -47,6 +53,7 @@ function showForm() {
   watching = null;
   $("view-game").hidden = true;
   $("view-form").hidden = false;
+  fitText();                      // the box can only measure its text while it is visible
   const last = remember.get();
   $("last-game").hidden = !last;
   if (last) {
@@ -57,8 +64,36 @@ function showForm() {
 }
 
 function settings() {
-  return { goal: document.querySelector('input[name="goal"]:checked').value, additions: $("additions").value };
+  return { instruction: $("instruction").value };
 }
+
+const words = (text) => text.trim().split(/\s+/).join(" ");
+const isChanged = () => words($("instruction").value) !== words(setup.instruction);
+
+function fitText() {
+  const box = $("instruction");
+  box.style.height = "auto";
+  box.style.height = `${box.scrollHeight + 4}px`;
+  $("count").textContent = box.value.length.toLocaleString("en");
+}
+
+function startEditing(focus = true) {
+  const box = $("instruction");
+  box.readOnly = false;
+  $("edit").hidden = true;
+  $("edit-tools").hidden = false;
+  if (focus) box.focus();
+}
+
+$("edit").addEventListener("click", () => startEditing());
+
+$("reset").addEventListener("click", () => {
+  if (isChanged() && !confirm("Replace your text with the original instructions?")) return;
+  $("instruction").value = setup.instruction;
+  draft.set(null);
+  fitText();
+  schedulePreview();
+});
 
 let previewTimer = null;
 async function refreshPreview() {
@@ -73,11 +108,11 @@ async function refreshPreview() {
 }
 const schedulePreview = () => { clearTimeout(previewTimer); previewTimer = setTimeout(refreshPreview, 400); };
 
-$("additions").addEventListener("input", () => {
-  $("count").textContent = $("additions").value.length.toLocaleString("en");
+$("instruction").addEventListener("input", () => {
+  fitText();
+  draft.set($("instruction").value);
   schedulePreview();
 });
-document.querySelectorAll('input[name="goal"]').forEach((r) => r.addEventListener("change", schedulePreview));
 $("preview").addEventListener("toggle", refreshPreview);
 $("preview-role").addEventListener("change", refreshPreview);
 
@@ -150,8 +185,9 @@ async function poll(id) {
 
 function update(s) {
   $("game-title").textContent = s.name;
-  $("used-goal").textContent = s.goal === "all" ? "All seven agents were told the goal." : "Only A was told the goal.";
-  $("used-additions").textContent = s.additions.trim() || "(No additional instructions.)";
+  $("used-note").textContent = (s.changed ? "Changed instructions." : "The original instructions.") + " Only A was told the goal.";
+  $("used-instruction").textContent = s.instruction.trim()
+    || "(No instructions. The agents only knew who they were, who they could write to, and how the game works.)";
 
   clock = { seconds: s.seconds, at: Date.now(), running: s.status === "running" || s.status === "analysing" };
   $("timer").textContent = minutes(s.seconds);

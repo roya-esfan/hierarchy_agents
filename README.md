@@ -103,7 +103,7 @@ Each experiment is saved in its own folder in `experiments/`, with every game (a
 
 ## A web page for students
 
-Students who do not want to touch code can use the web app in `webapp/`: they write their own additional instructions for the seven agents in a form, run one game on your API key, watch it live, and read a short analysis, the agents' debrief interviews and the whole game round by round. You see all games on a teacher page. It runs for free on Render; see `webapp/README.md` for how to set it up.
+Students who do not want to touch code can use the web app in `webapp/`: they rewrite the instructions for the seven agents in a form, run one game on your API key, watch it live, and read a short analysis, the agents' debrief interviews and the whole game round by round. You see all games on a teacher page. It runs for free on Render; see `webapp/README.md` for how to set it up.
 
 ## Cost and rate limits
 

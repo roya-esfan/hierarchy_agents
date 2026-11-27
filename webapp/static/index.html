@@ -28,21 +28,28 @@
         <p class="field"><span class="key">To</span><span>A, B, C, D, E, F and G</span></p>
       </div>
 
-      <h2>The original instructions</h2>
-      <p class="note">Every agent gets these. They can't be changed.</p>
-      <div class="typed" id="instruction"></div>
+      <div class="section-head">
+        <h2><label for="instruction">The instructions</label></h2>
+        <button type="button" class="plain" id="edit">Change</button>
+      </div>
+      <p class="note">All seven agents get this text. It starts as the original instructions of the exercise. You can edit it, add to it, or delete everything and write your own.</p>
+      <textarea id="instruction" class="instruction" readonly maxlength="6000" spellcheck="false"></textarea>
+      <div class="edit-tools" id="edit-tools" hidden>
+        <button type="button" class="link" id="reset">Back to the original</button>
+        <p class="count"><span id="count">0</span> of 6,000 characters</p>
+      </div>
 
-      <fieldset>
-        <legend>Who is told the goal?</legend>
-        <p class="typed" id="goal-text"></p>
-        <label class="choice"><input type="radio" name="goal" value="A" checked> Only A, as in the original exercise</label>
-        <label class="choice"><input type="radio" name="goal" value="all"> All seven agents</label>
-      </fieldset>
-
-      <h2><label for="additions">Your additional instructions</label></h2>
-      <p class="note">What you write here is added to the instructions of all seven agents: rules, a procedure, a way of leading, or anything else you think will help.</p>
-      <textarea id="additions" maxlength="4000" placeholder="For example: A explains the goal to B and C in round 0, and they pass it on to their subordinates."></textarea>
-      <p class="count"><span id="count">0</span> of 4,000 characters</p>
+      <div class="barriers">
+        <h3>Built into the game</h3>
+        <p>These barriers hold whatever you write:</p>
+        <ul>
+          <li>Agents can only write to their own leader and their own subordinates.</li>
+          <li>Only a leader can ask a subordinate for cards. The subordinate can accept or decline.</li>
+          <li>Cards are only swapped, 1 or 2 at a time, with the same number back. So everyone always holds 4 cards.</li>
+          <li>Messages arrive in the next round. The game stops after 60 rounds.</li>
+        </ul>
+        <p>Each agent is also told who they are, who they can write to, and how the game works. Only A is told the goal: <span id="goal-text"></span></p>
+      </div>
 
       <details id="preview">
         <summary>See exactly what one agent is told</summary>
@@ -55,7 +62,6 @@
 
       <p class="error" id="form-error" role="alert" hidden></p>
       <button type="submit" class="primary" id="run">Run the game</button>
-      <p class="note">A game takes 5 to 15 minutes. It keeps running if you close this page: open the same link to come back to it.</p>
     </form>
   </section>
 
@@ -73,8 +79,8 @@
     <div class="org" id="live-chart"></div>
     <details class="used" id="used">
       <summary>The instructions this game was played with</summary>
-      <p class="note" id="used-goal"></p>
-      <div class="typed" id="used-additions"></div>
+      <p class="note" id="used-note"></p>
+      <div class="typed" id="used-instruction"></div>
     </details>
     <details id="log-box" open>
       <summary>Live log, one line per round</summary>

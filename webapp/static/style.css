@@ -117,9 +117,6 @@ button.node[aria-pressed="true"] .card { color: var(--ink); }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-fieldset { margin: 1.4rem 0 0; padding: 0; border: 0; }
-legend { padding: 0; font-weight: 700; font-size: 1.08rem; }
-.choice { display: flex; gap: 0.6rem; align-items: baseline; margin: 0.35rem 0; cursor: pointer; }
 input[type="text"], textarea, select {
   width: 100%;
   padding: 0.55rem 0.65rem;
@@ -131,7 +128,39 @@ input[type="text"], textarea, select {
 }
 textarea { min-height: 12rem; resize: vertical; font-family: var(--typed); line-height: 1.6; }
 select { width: auto; }
-.count { text-align: right; font-size: 0.88rem; color: var(--ink-soft); }
+.count { margin: 0; text-align: right; font-size: 0.88rem; color: var(--ink-soft); }
+
+/* The instructions: shown like the typed block until "Change" makes them editable */
+.memo .section-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-top: 1.4rem; }
+.memo .section-head h2 { margin: 0; }
+textarea.instruction { min-height: 8rem; overflow: hidden; resize: none; font-size: 0.98rem; }
+textarea.instruction[readonly] {
+  padding: 1rem 1.1rem;
+  background: var(--paper);
+  border: 0;
+  border-left: 3px solid var(--rule);
+  border-radius: 0;
+}
+.edit-tools { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-top: 0.3rem; }
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 600 0.92rem var(--sans);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.barriers {
+  margin-top: 1.4rem;
+  padding: 1rem 1.2rem;
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--ink);
+  font-size: 0.96rem;
+}
+.barriers ul { margin: 0.4rem 0 0.6rem; padding-left: 1.2rem; }
+.barriers li { margin: 0.2rem 0; }
 details { margin: 1rem 0; }
 summary { cursor: pointer; font-weight: 650; }
 .preview-controls { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.6rem; }
@@ -252,5 +281,5 @@ button.primary:disabled { opacity: 0.6; cursor: wait; }
 table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 th, td { padding: 0.55rem 0.7rem; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
 th { font-weight: 700; background: var(--paper); }
-td.additions { max-width: 22rem; color: var(--ink-soft); }
+td.instructions { max-width: 22rem; color: var(--ink-soft); }
 .wide { --measure: 72rem; }

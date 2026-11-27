@@ -36,43 +36,65 @@ def test_setup_shows_the_original_instructions(client):
     assert setup["questions"]
 
 
-def test_preview_includes_the_additions_and_the_goal_choice(client):
-    only_a = client.post("/api/preview", json={"goal": "A", "additions": "Share everything.", "role": "D"}).json()
-    assert "ADDITIONAL INSTRUCTIONS\nShare everything." in only_a["prompt"]
-    assert "4 cards of equal value" not in only_a["prompt"]
-    everyone = client.post("/api/preview", json={"goal": "all", "additions": "", "role": "D"}).json()
-    assert "4 cards of equal value" in everyone["prompt"]
+def original(client):
+    return client.get("/api/setup").json()["instruction"]
+
+
+def test_preview_uses_the_students_instructions_and_only_a_knows_the_goal(client):
+    text = original(client) + "\nShare everything."
+    d = client.post("/api/preview", json={"instruction": text, "role": "D"}).json()["prompt"]
+    assert "Share everything." in d and "You are D." in d and "HOW THE EXERCISE WORKS" in d
+    assert "4 cards of equal value" not in d
+    a = client.post("/api/preview", json={"instruction": text, "role": "A"}).json()["prompt"]
+    assert "4 cards of equal value" in a
+
+
+def test_deleting_everything_leaves_out_the_instructions_section(client):
+    d = client.post("/api/preview", json={"instruction": "  ", "role": "D"}).json()["prompt"]
+    assert "INSTRUCTIONS\n" not in d and "Your group consists" not in d
+    assert "YOUR POSITION" in d and "HOW THE EXERCISE WORKS" in d
+    a = client.post("/api/preview", json={"instruction": "", "role": "A"}).json()["prompt"]
+    assert "INSTRUCTIONS\nThe task is accomplished" in a
 
 
 def test_a_game_runs_from_start_to_result(client):
-    game_id = client.post("/api/games", json={"name": "Group 1", "goal": "all", "additions": "Be quick."}).json()["id"]
+    text = "Everyone tells their leader which cards they have."
+    game_id = client.post("/api/games", json={"name": "Group 1", "instruction": text}).json()["id"]
     status = finish(client, game_id)
     assert status["status"] == "done", status.get("error")
     assert status["lines"] and status["outcome"] and status["analysis"]["patterns"]
+    assert status["changed"] is True
 
     game = client.get(f"/api/games/{game_id}/game").json()
     assert game["runder"] and game["debrief"] and game["questions"]
     assert "perspektiv" not in game
-    assert game["web"]["additions"] == "Be quick."
+    assert game["web"]["instruction"] == text
 
     log = client.get(f"/api/games/{game_id}/log")
     assert log.status_code == 200 and "Group-1" in log.headers["content-disposition"]
-    assert log.json()["konfig"]["tilleggsinstruks"]["tekst"] == "Be quick."
-    text = client.get(f"/api/games/{game_id}/text")
-    assert "_full_game.txt" in text.headers["content-disposition"] and "Be quick." in text.text
+    assert log.json()["konfig"]["instruks"] == text
+    assert log.json()["konfig"]["maal_kjent_for"] == ["A"]
+    text_file = client.get(f"/api/games/{game_id}/text")
+    assert "_full_game.txt" in text_file.headers["content-disposition"] and text in text_file.text
+
+
+def test_the_original_instructions_count_as_unchanged(client):
+    reflowed = "  " + original(client).replace("\n", " \n ") + "\n"
+    game_id = client.post("/api/games", json={"name": "Kari", "instruction": reflowed}).json()["id"]
+    assert client.get(f"/api/games/{game_id}").json()["changed"] is False
 
 
 def test_invalid_input_is_rejected(client):
-    assert client.post("/api/games", json={"name": "   ", "goal": "A", "additions": ""}).status_code == 422
-    assert client.post("/api/games", json={"name": "x", "goal": "B", "additions": ""}).status_code == 422
-    assert client.post("/api/games", json={"name": "x", "goal": "A", "additions": "a" * 4001}).status_code == 422
+    assert client.post("/api/games", json={"name": "   ", "instruction": "x"}).status_code == 422
+    assert client.post("/api/games", json={"name": "x"}).status_code == 422
+    assert client.post("/api/games", json={"name": "x", "instruction": "a" * 6001}).status_code == 422
     assert client.get("/api/games/nope").status_code == 404
 
 
 def test_teacher_pages_need_the_password(client):
     assert client.get("/api/teacher/games").status_code == 401
     assert client.get("/api/teacher/games", headers={"X-Teacher-Password": "wrong"}).status_code == 401
-    game_id = client.post("/api/games", json={"name": "Anna", "goal": "A", "additions": ""}).json()["id"]
+    game_id = client.post("/api/games", json={"name": "Anna", "instruction": original(client)}).json()["id"]
     finish(client, game_id)
     games = client.get("/api/teacher/games", headers={"X-Teacher-Password": "secret"}).json()
     assert [g["name"] for g in games] == ["Anna"]
@@ -82,7 +104,7 @@ def test_teacher_pages_need_the_password(client):
 
 
 def test_finished_games_survive_a_restart(client, tmp_path):
-    game_id = client.post("/api/games", json={"name": "Ola", "goal": "A", "additions": ""}).json()["id"]
+    game_id = client.post("/api/games", json={"name": "Ola", "instruction": original(client)}).json()["id"]
     finish(client, game_id)
     import webapp.app
     restarted = TestClient(importlib.reload(webapp.app).app)

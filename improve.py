@@ -158,7 +158,7 @@ def exercise_text(cfg):
     any additional instructions, and the mechanics the engine enforces. Added rules (tilleggsregler)
     are not included."""
     parts = ["THE EXERCISE",
-             "The original instruction every agent receives:\n" + cfg["instruks"].strip(),
+             "The instruction every agent receives:\n" + cfg["instruks"].strip(),
              f"The goal: \"{cfg['maal_tekst'].strip()}\"\nWho is told the goal: {_who_knows_goal(cfg)}."]
     extra = cfg.get("tilleggsinstruks") or {}
     if extra.get("tekst"):

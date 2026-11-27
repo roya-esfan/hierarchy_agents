@@ -8,20 +8,27 @@ let password = saved.get();
 
 const STATUS = { queued: "Waiting in line", running: "Playing", analysing: "Being analysed" };
 
+let openTexts = new Set();      // keeps the texts you opened open when the list refreshes
+
+function instructions(g) {
+  if (!g.changed) return "Original";
+  return `<details data-id="${esc(g.id)}"${openTexts.has(g.id) ? " open" : ""}><summary>Changed</summary><div class="typed">${esc(g.instruction.trim() || "(deleted everything)")}</div></details>`;
+}
+
 async function load() {
   const games = await getJSON("/api/teacher/games", { headers: { "X-Teacher-Password": password } });
   $("login").hidden = true;
   $("games").hidden = false;
+  openTexts = new Set([...document.querySelectorAll("#rows details[open]")].map((d) => d.dataset.id));
   const done = games.filter((g) => g.status === "done").length;
   $("summary").textContent = `${games.length} game${games.length === 1 ? "" : "s"}, ${done} finished. The list updates every 10 seconds.`;
   $("rows").innerHTML = games.map((g) => `<tr>
       <td>${esc(g.created.replace("T", " ").slice(0, 16))}</td>
       <td><a href="/?game=${encodeURIComponent(g.id)}" target="_blank" rel="noopener">${esc(g.name)}</a></td>
-      <td>${g.goal === "all" ? "Everyone" : "Only A"}</td>
-      <td class="additions">${esc(g.additions.trim() || "(none)")}</td>
+      <td class="instructions">${instructions(g)}</td>
       <td>${esc(g.status === "done" ? g.outcome : g.status === "error" ? `Error: ${g.error}` : STATUS[g.status])}</td>
       <td>${minutes(g.seconds)}</td>
-    </tr>`).join("") || '<tr><td colspan="6">No games yet. They appear here as soon as a student clicks “Run the game”.</td></tr>';
+    </tr>`).join("") || '<tr><td colspan="5">No games yet. They appear here as soon as a student clicks “Run the game”.</td></tr>';
 }
 
 async function tryLoad() {
