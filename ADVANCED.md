@@ -14,6 +14,7 @@ This guide explains how the program works, so you can change it, extend it and d
 | `byraakrat.py` | The answer key: an algorithm with full overview that plays by the same rules. |
 | `konfig.py` | Reads condition files, with inheritance. |
 | `oppsummer.py` / `summarize.py`, `vis_spill.py` / `show_game.py` | Analysis and reading of logs. |
+| `webapp/` | The student web app: a form for additional instructions, live games, an analysis and a teacher page. See `webapp/README.md`. |
 | `improve.py` | The rule-learning loop: play, let a proposer agent add one rule, play again (see README). The proposer's instructions are at the top of the file. |
 | `replay.html` | The replay page. It only reads log files; it has no connection to the program. |
 
@@ -133,7 +134,7 @@ Cards are always stored under their Norwegian names, whatever language the game 
 The tests use the random test agents, so they need no API key:
 
 ```bash
-pip install pytest
+pip install pytest httpx -r webapp/requirements.txt
 python -m pytest
 ```
 

@@ -153,9 +153,10 @@ def transcript(log):
     return text + "\n\nDEBRIEF (each agent's answers after the game)\n\n" + (debrief or "(no debrief)")
 
 
-def proposer_prompt(log, rules, games):
-    """The message the proposer gets: the exercise, the rules added so far, the game and the task."""
-    cfg = log["konfig"]
+def exercise_text(cfg):
+    """The exercise as an observer needs to know it: the instructions, the goal and who is told it,
+    any additional instructions, and the mechanics the engine enforces. Added rules (tilleggsregler)
+    are not included."""
     parts = ["THE EXERCISE",
              "The original instruction every agent receives:\n" + cfg["instruks"].strip(),
              f"The goal: \"{cfg['maal_tekst'].strip()}\"\nWho is told the goal: {_who_knows_goal(cfg)}."]
@@ -167,7 +168,13 @@ def proposer_prompt(log, rules, games):
         if isinstance(role_cfg, dict) and role_cfg.get("tillegg"):
             parts.append(f"Extra instruction given only to {role}:\n" + role_cfg["tillegg"].strip())
     parts.append("The game engine enforces these mechanics. Actions that break them are rejected:\n" + _mechanics(cfg))
+    return "\n\n".join(parts)
 
+
+def proposer_prompt(log, rules, games):
+    """The message the proposer gets: the exercise, the rules added so far, the game and the task."""
+    cfg = log["konfig"]
+    parts = [exercise_text(cfg)]
     if rules:
         parts.append("RULES ADDED SO FAR\nThese rules have been added to the instructions, in this order:\n"
                      + "\n".join(f"{i}. {rule}" for i, rule in enumerate(rules, 1)))

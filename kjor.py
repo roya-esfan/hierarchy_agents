@@ -185,8 +185,18 @@ def sjekk_nokler(cfgs):
                            "\nPut it in a .env file or an environment variable, or run with --test / --answer-key.")
 
 
-def kjor_spill(cfg, seed, klient=None, modus="llm", stille=False):
+def kjor_spill(cfg, seed, klient=None, modus="llm", stille=False, rapport=None):
+    """Spiller ett spill og returnerer loggen. rapport(tekst, runde) kalles for hver linje som skrives ut
+    (runde er rundeloggen for statuslinjer, med hendene etter runden i «hender_etter», ellers None), slik at f.eks. et nettgrensesnitt kan vise fremdriften.
+    Plays one game and returns its log. rapport(text, round) is called for every progress line."""
     t0 = time.time()
+
+    def meld(tekst, runde=None, vis=True):
+        if vis:
+            print(tekst, flush=True)
+        if rapport:
+            rapport(tekst, runde)
+
     spill = Spill(cfg, seed)
     agenter, planlegger = lag_agenter(cfg, spill, klient, modus)
     system = {r: systemprompt(spill, r) for r in spill.roller}
@@ -213,18 +223,18 @@ def kjor_spill(cfg, seed, klient=None, modus="llm", stille=False):
             for r, feil in feil_runde:
                 if feil not in sette_feil:          # vis hver ulike feil én gang
                     sette_feil.add(feil)
-                    print(ut(cfg, "apifeil").format(e=etikett, r=r, feil=str(feil)[:500]), flush=True)
+                    meld(ut(cfg, "apifeil").format(e=etikett, r=r, feil=str(feil)[:500]))
             alle_feilet = bool(aktive) and len(feil_runde) == len(aktive)
             feilrunder = feilrunder + 1 if alle_feilet else 0
             spill.behandle_runde(handlinger)
-            if not stille:
-                siste = spill.runder_logg[-1]
-                typer = Counter(e["type"] for e in siste["hendelser"])
-                print(ut(cfg, "status").format(e=etikett, n=siste["runde"], a="".join(aktive), m=typer["melding"],
-                                               b=typer["bytte"], v=typer["avvist"], u=siste["uorden_etter"],
-                                               k=siste["komplette_hender"]), flush=True)
+            siste = spill.runder_logg[-1]
+            typer = Counter(e["type"] for e in siste["hendelser"])
+            meld(ut(cfg, "status").format(e=etikett, n=siste["runde"], a="".join(aktive), m=typer["melding"],
+                                          b=typer["bytte"], v=typer["avvist"], u=siste["uorden_etter"],
+                                          k=siste["komplette_hender"]),
+                 dict(siste, hender_etter={r: sorted(h.elements()) for r, h in spill.hender.items()}), vis=not stille)
             if feilrunder >= 2 and not spill.ferdig:
-                print(ut(cfg, "apistopp").format(e=etikett), flush=True)
+                meld(ut(cfg, "apistopp").format(e=etikett))
                 spill.avslutt("api_feil")
 
         debrief = {}
@@ -239,10 +249,9 @@ def kjor_spill(cfg, seed, klient=None, modus="llm", stille=False):
 
     maal = spill.maalinger()
     sum_tokens = sum(tokens.values(), Counter())
-    if not stille:
-        print(ut(cfg, "ferdig").format(e=etikett, utfall=ut(cfg, "utfall").get(maal["utfall"], maal["utfall"]),
-                                       r=maal["runder"], m=maal["meldinger"], b=maal["bytter"],
-                                       kort=" | ".join(f"{r}: {spill.ks(h)}" for r, h in spill.hender.items())), flush=True)
+    meld(ut(cfg, "ferdig").format(e=etikett, utfall=ut(cfg, "utfall").get(maal["utfall"], maal["utfall"]),
+                                  r=maal["runder"], m=maal["meldinger"], b=maal["bytter"],
+                                  kort=" | ".join(f"{r}: {spill.ks(h)}" for r, h in spill.hender.items())), vis=not stille)
     return {
         "betingelse": cfg["navn"],
         "seed": seed,

@@ -101,6 +101,10 @@ exp.export()     # the latest game's log and readable text, with descriptive fil
 
 Each experiment is saved in its own folder in `experiments/`, with every game (a `.json` log that opens in `replay.html`, and a readable `_full_game.txt` with every agent's private notes, the messages and the debrief, named like `grunnbetingelse_en_s001_game01_with-1-rule`), every proposal with exactly what the proposer was sent, and a summary table. Add `test=True` to try it for free with random test agents and a dummy rule.
 
+## A web page for students
+
+Students who do not want to touch code can use the web app in `webapp/`: they write their own additional instructions for the seven agents in a form, run one game on your API key, watch it live, and read a short analysis, the agents' debrief interviews and the whole game round by round. You see all games on a teacher page. It runs for free on Render; see `webapp/README.md` for how to set it up.
+
 ## Cost and rate limits
 
 A full game takes roughly 100–250 API calls and 0.5–3 million input tokens. What that costs depends on the provider and model, so check their current prices before running series of games.

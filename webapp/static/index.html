@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hierarchy</title>
+  <meta name="description" content="Write instructions for seven AI agents in a three-level hierarchy and watch them try to sort a deck of cards.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+  <header class="masthead">
+    <div>
+      <h1>Hierarchy</h1>
+      <p class="lede">Seven AI agents in three levels each hold four cards. They may only write to their own leader or their own subordinates. Write the instructions you think will help them, then watch what happens.</p>
+    </div>
+    <div class="org" id="intro-chart"></div>
+  </header>
+
+  <!-- 1. Writing the instructions -->
+  <section id="view-form" hidden>
+    <p id="last-game" hidden><a href="#">Back to your game</a></p>
+    <form id="memo" class="memo" novalidate>
+      <div class="memo-head">
+        <label class="field"><span class="key">From</span>
+          <input type="text" id="name" maxlength="60" autocomplete="name" placeholder="Your name or your group's name" required>
+        </label>
+        <p class="field"><span class="key">To</span><span>A, B, C, D, E, F and G</span></p>
+      </div>
+
+      <h2>The original instructions</h2>
+      <p class="note">Every agent gets these. They can't be changed.</p>
+      <div class="typed" id="instruction"></div>
+
+      <fieldset>
+        <legend>Who is told the goal?</legend>
+        <p class="typed" id="goal-text"></p>
+        <label class="choice"><input type="radio" name="goal" value="A" checked> Only A, as in the original exercise</label>
+        <label class="choice"><input type="radio" name="goal" value="all"> All seven agents</label>
+      </fieldset>
+
+      <h2><label for="additions">Your additional instructions</label></h2>
+      <p class="note">What you write here is added to the instructions of all seven agents: rules, a procedure, a way of leading, or anything else you think will help.</p>
+      <textarea id="additions" maxlength="4000" placeholder="For example: A explains the goal to B and C in round 0, and they pass it on to their subordinates."></textarea>
+      <p class="count"><span id="count">0</span> of 4,000 characters</p>
+
+      <details id="preview">
+        <summary>See exactly what one agent is told</summary>
+        <div class="preview-controls">
+          <label for="preview-role">Agent</label>
+          <select id="preview-role"></select>
+        </div>
+        <div class="typed" id="preview-text">Loading…</div>
+      </details>
+
+      <p class="error" id="form-error" role="alert" hidden></p>
+      <button type="submit" class="primary" id="run">Run the game</button>
+      <p class="note">A game takes 5 to 15 minutes. It keeps running if you close this page: open the same link to come back to it.</p>
+    </form>
+  </section>
+
+  <!-- 2. The game, live, and then the result -->
+  <section id="view-game" hidden>
+    <div class="game-head">
+      <div>
+        <h2 id="game-title"></h2>
+        <p class="state" id="game-state" aria-live="polite"></p>
+      </div>
+      <p class="timer" id="timer" aria-label="Time since the game started">0:00</p>
+    </div>
+    <div class="meter" id="meter" role="img" aria-label="Agents with four of a kind"></div>
+    <p class="note" id="meter-text"></p>
+    <div class="org" id="live-chart"></div>
+    <details class="used" id="used">
+      <summary>The instructions this game was played with</summary>
+      <p class="note" id="used-goal"></p>
+      <div class="typed" id="used-additions"></div>
+    </details>
+    <details id="log-box" open>
+      <summary>Live log, one line per round</summary>
+      <ol class="typed log" id="log"></ol>
+    </details>
+    <div id="result"></div>
+    <div class="actions"><button type="button" class="plain" id="again">Write new instructions</button></div>
+  </section>
+</main>
+<script src="common.js"></script>
+<script src="student.js"></script>
+</body>
+</html>

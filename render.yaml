@@ -1,0 +1,18 @@
+# The student web app (webapp/) on Render's free plan. Setup: see webapp/README.md.
+services:
+  - type: web
+    name: hierarchy
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt -r webapp/requirements.txt
+    startCommand: uvicorn webapp.app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/setup
+    # Only deploy when you click "Manual Deploy": a deploy restarts the app and deletes the saved games.
+    autoDeployTrigger: "off"
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.12"
+      - key: ANTHROPIC_API_KEY
+        sync: false   # Render asks for the value when you create the app
+      - key: TEACHER_PASSWORD
+        sync: false

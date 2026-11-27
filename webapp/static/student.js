@@ -1,0 +1,205 @@
+// The student page: write the instructions, run the game, follow it live, read the result.
+"use strict";
+
+const LAST_GAME = "hierarchy.lastGame";
+const remember = {
+  get() { try { return JSON.parse(localStorage.getItem(LAST_GAME)); } catch (_) { return null; } },
+  set(game) { try { localStorage.setItem(LAST_GAME, JSON.stringify(game)); } catch (_) { /* storage blocked */ } },
+};
+
+let setup = null;
+let watching = null;   // the game id the page is following
+let liveChart = null;
+let clock = { seconds: 0, at: 0, running: false };
+
+// ---------------------------------------------------------------- start-up and navigation
+
+async function start() {
+  orgChart($("intro-chart"));
+  try {
+    setup = await getJSON("/api/setup");
+  } catch (e) {
+    document.querySelector(".page").insertAdjacentHTML("beforeend",
+      `<p class="error">The game server is not answering (${esc(e.message)}). Reload the page in a minute.</p>`);
+    return;
+  }
+  $("instruction").textContent = setup.instruction;
+  $("goal-text").textContent = `“${setup.goal_text}”`;
+  $("preview-role").innerHTML = setup.roles.map((r) => `<option${r === "D" ? " selected" : ""}>${r}</option>`).join("");
+  route();
+}
+
+function route() {
+  const id = new URLSearchParams(location.search).get("game");
+  if (id) showGame(id); else showForm();
+}
+
+function go(url) {
+  history.pushState(null, "", url);
+  route();
+}
+
+window.addEventListener("popstate", route);
+
+// ---------------------------------------------------------------- 1. writing the instructions
+
+function showForm() {
+  watching = null;
+  $("view-game").hidden = true;
+  $("view-form").hidden = false;
+  const last = remember.get();
+  $("last-game").hidden = !last;
+  if (last) {
+    const link = $("last-game").querySelector("a");
+    link.textContent = `Back to your game, “${last.name}”`;
+    link.onclick = (e) => { e.preventDefault(); go(`?game=${encodeURIComponent(last.id)}`); };
+  }
+}
+
+function settings() {
+  return { goal: document.querySelector('input[name="goal"]:checked').value, additions: $("additions").value };
+}
+
+let previewTimer = null;
+async function refreshPreview() {
+  if (!$("preview").open) return;
+  try {
+    const body = { ...settings(), role: $("preview-role").value };
+    const answer = await getJSON("/api/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    $("preview-text").textContent = answer.prompt;
+  } catch (e) {
+    $("preview-text").textContent = `Could not load the preview: ${e.message}`;
+  }
+}
+const schedulePreview = () => { clearTimeout(previewTimer); previewTimer = setTimeout(refreshPreview, 400); };
+
+$("additions").addEventListener("input", () => {
+  $("count").textContent = $("additions").value.length.toLocaleString("en");
+  schedulePreview();
+});
+document.querySelectorAll('input[name="goal"]').forEach((r) => r.addEventListener("change", schedulePreview));
+$("preview").addEventListener("toggle", refreshPreview);
+$("preview-role").addEventListener("change", refreshPreview);
+
+$("memo").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const error = $("form-error");
+  const name = $("name").value.trim();
+  if (!name) {
+    error.textContent = "Write your name or your group's name, so your teacher can find your game.";
+    error.hidden = false;
+    $("name").focus();
+    return;
+  }
+  error.hidden = true;
+  $("run").disabled = true;
+  $("run").textContent = "Starting the game…";
+  try {
+    const { id } = await getJSON("/api/games", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, ...settings() }),
+    });
+    remember.set({ id, name });
+    go(`?game=${encodeURIComponent(id)}`);
+  } catch (e) {
+    error.textContent = `The game did not start: ${e.message}`;
+    error.hidden = false;
+  } finally {
+    $("run").disabled = false;
+    $("run").textContent = "Run the game";
+  }
+});
+
+// ---------------------------------------------------------------- 2. following the game
+
+function showGame(id) {
+  watching = id;
+  $("view-form").hidden = true;
+  $("view-game").hidden = false;
+  $("game-title").textContent = "";
+  $("game-state").textContent = "Loading the game…";
+  $("log").innerHTML = "";
+  $("result").innerHTML = "";
+  $("log-box").open = true;
+  $("live-chart").hidden = $("meter").hidden = $("meter-text").hidden = false;
+  $("meter").innerHTML = "<span></span>".repeat(7);
+  liveChart = orgChart($("live-chart"));
+  clock = { seconds: 0, at: Date.now(), running: false };
+  poll(id);
+}
+
+async function poll(id) {
+  if (watching !== id) return;
+  let status;
+  try {
+    status = await getJSON(`/api/games/${encodeURIComponent(id)}`);
+  } catch (e) {
+    if (/No game/.test(e.message)) {
+      $("game-state").textContent = "This game is no longer on the server. Games are kept until the server restarts; ask your teacher if you need it.";
+      $("live-chart").hidden = $("meter").hidden = true;
+      return;
+    }
+    $("game-state").textContent = `Lost contact with the server. Trying again… (${e.message})`;
+    setTimeout(() => poll(id), 3000);
+    return;
+  }
+  if (watching !== id) return;
+  update(status);
+  if (status.status === "done") await finish(id, status);
+  else if (status.status !== "error") setTimeout(() => poll(id), 1000);
+}
+
+function update(s) {
+  $("game-title").textContent = s.name;
+  $("used-goal").textContent = s.goal === "all" ? "All seven agents were told the goal." : "Only A was told the goal.";
+  $("used-additions").textContent = s.additions.trim() || "(No additional instructions.)";
+
+  clock = { seconds: s.seconds, at: Date.now(), running: s.status === "running" || s.status === "analysing" };
+  $("timer").textContent = minutes(s.seconds);
+
+  const state = {
+    queued: `Waiting for a free slot. You are number ${s.queue_position} in line.`,
+    running: s.round === null ? "The agents are reading their instructions…"
+      : `Round ${s.round} of at most ${s.max_rounds}.`,
+    analysing: "The game is over. An observer is reading the whole game to find the main patterns…",
+    done: s.outcome,
+    error: `The game stopped: ${s.error}`,
+  }[s.status];
+  $("game-state").textContent = state;
+
+  const complete = s.complete || 0;
+  $("meter").querySelectorAll("span").forEach((bar, i) => bar.classList.toggle("on", i < complete));
+  $("meter").setAttribute("aria-label", `${complete} of 7 agents have four of a kind`);
+  $("meter-text").textContent = s.shortfall === null ? ""
+    : `${complete} of 7 agents have four of a kind. ${s.shortfall} card${s.shortfall === 1 ? " is" : "s are"} still out of place.`;
+  liveChart.hands(s.hands);
+
+  const log = $("log");
+  const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  for (let i = log.children.length; i < s.lines.length; i++) {
+    const li = document.createElement("li");
+    li.textContent = s.lines[i];
+    log.appendChild(li);
+  }
+  if (atBottom) log.scrollTop = log.scrollHeight;
+}
+
+async function finish(id, status) {
+  clock.running = false;
+  $("timer").textContent = minutes(status.seconds);
+  $("log-box").open = false;
+  $("live-chart").hidden = $("meter").hidden = $("meter-text").hidden = true;
+  try {
+    const game = await getJSON(`/api/games/${encodeURIComponent(id)}/game`);
+    if (watching === id) showResult($("result"), game, id);
+  } catch (e) {
+    $("result").innerHTML = `<p class="error">Could not load the result: ${esc(e.message)}. Reload the page to try again.</p>`;
+  }
+}
+
+setInterval(() => {
+  if (clock.running) $("timer").textContent = minutes(clock.seconds + (Date.now() - clock.at) / 1000);
+}, 250);
+
+$("again").addEventListener("click", () => go(location.pathname));
+
+start();
