@@ -49,6 +49,10 @@ De norske betingelsene ligger i `betingelser/`, og de engelske i `betingelser/en
 - **`python show_game.py <logg> --thoughts`** viser spillet som tekst.
 - **`python summarize.py`** gir en tabell over alle spillene dine.
 
+## Lære en regel
+
+Agentene spiller, og en egen regelforslag-agent leser hele spillet og foreslår én ny regel som legges til instruksen. Så spiller agentene på nytt med de samme kortene. Se «Learning a rule» i `README.md` og notatboken `notebooks/HIERARCHY_rule_learning_colab.ipynb`.
+
 ## Kostnad
 
 Et fullt spill tar omtrent 100–250 API-kall. Sjekk leverandørens priser før du kjører mange spill.

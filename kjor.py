@@ -142,6 +142,49 @@ def lag_forhistorie(cfg):
     return {"fil": str(fil), "innhold": innhold, "tekster": utdata}
 
 
+def forbered_betingelse(cfg, modell=None, leverandor=None, maks_runder=None, samtidige=None):
+    """Legger overstyringene fra kommandolinjen inn i betingelsen og leser forhistorien.
+    Applies command-line overrides to a condition and reads its history (forhistorie)."""
+    if modell:
+        cfg["modell"] = modell
+        cfg["leverandor"] = leverandor or llm.guess_provider(modell)
+        for rolle_cfg in (cfg.get("roller") or {}).values():
+            if isinstance(rolle_cfg, dict):
+                rolle_cfg.pop("modell", None)
+                rolle_cfg.pop("leverandor", None)
+    elif leverandor:
+        cfg["leverandor"] = leverandor
+    if maks_runder:
+        cfg["maks_runder"] = maks_runder
+    if samtidige:
+        cfg["samtidige_kall"] = samtidige
+    cfg["_forhistorie"] = lag_forhistorie(cfg)
+    if cfg["_forhistorie"]:
+        print(ut(cfg, "forhistorie").format(navn=cfg["navn"], fil=cfg["_forhistorie"]["fil"],
+                                            innhold=cfg["_forhistorie"]["innhold"]))
+    return cfg
+
+
+def sjekk_nokler(cfgs):
+    """Stopper med RuntimeError hvis en modell mangler leverandør eller API-nøkkel.
+    Raises RuntimeError if a model has no known provider or no API key."""
+    mangler = set()
+    for cfg in cfgs:
+        roller = sorted(set(cfg["struktur"]["leder_av"]) | set(cfg["struktur"]["leder_av"].values()))
+        for r in roller:
+            leverandor, modell = rolle_modell(cfg, r)
+            if leverandor not in llm.PROVIDERS:
+                raise RuntimeError(f"Ukjent leverandør for modellen «{modell}» / Unknown provider for model '{modell}'. "
+                                   f"Bruk / use --provider {' | '.join(llm.PROVIDERS)}")
+            nokkel = llm.missing_key(leverandor)
+            if nokkel:
+                mangler.add(nokkel)
+    if mangler:
+        raise RuntimeError("Mangler API-nøkkel / Missing API key: " + ", ".join(sorted(mangler)) +
+                           ".\nSett den i en .env-fil eller som miljøvariabel, eller kjør med --test / --answer-key."
+                           "\nPut it in a .env file or an environment variable, or run with --test / --answer-key.")
+
+
 def kjor_spill(cfg, seed, klient=None, modus="llm", stille=False):
     t0 = time.time()
     spill = Spill(cfg, seed)
@@ -289,44 +332,17 @@ def main():
 
     jobber = []
     for sti in a.betingelser:
-        cfg = last_betingelse(sti)
-        if a.modell:
-            cfg["modell"] = a.modell
-            cfg["leverandor"] = a.leverandor or llm.guess_provider(a.modell)
-            for rolle_cfg in (cfg.get("roller") or {}).values():
-                if isinstance(rolle_cfg, dict):
-                    rolle_cfg.pop("modell", None)
-                    rolle_cfg.pop("leverandor", None)
-        elif a.leverandor:
-            cfg["leverandor"] = a.leverandor
-        if a.maks_runder:
-            cfg["maks_runder"] = a.maks_runder
-        if a.samtidige:
-            cfg["samtidige_kall"] = a.samtidige
-        cfg["_forhistorie"] = lag_forhistorie(cfg)
-        if cfg["_forhistorie"]:
-            print(ut(cfg, "forhistorie").format(navn=cfg["navn"], fil=cfg["_forhistorie"]["fil"],
-                                                innhold=cfg["_forhistorie"]["innhold"]))
+        cfg = forbered_betingelse(last_betingelse(sti), modell=a.modell, leverandor=a.leverandor,
+                                  maks_runder=a.maks_runder, samtidige=a.samtidige)
         if modus != "llm":
             cfg["navn"] = modus.upper() + "-" + cfg["navn"]
         jobber += [(cfg, a.seed + i) for i in range(a.antall)]
 
     if modus == "llm":
-        mangler = set()
-        for cfg, _ in jobber:
-            roller = sorted(set(cfg["struktur"]["leder_av"]) | set(cfg["struktur"]["leder_av"].values()))
-            for r in roller:
-                leverandor, modell = rolle_modell(cfg, r)
-                if leverandor not in llm.PROVIDERS:
-                    sys.exit(f"Ukjent leverandør for modellen «{modell}» / Unknown provider for model '{modell}'. "
-                             f"Bruk / use --provider {' | '.join(llm.PROVIDERS)}")
-                nokkel = llm.missing_key(leverandor)
-                if nokkel:
-                    mangler.add(nokkel)
-        if mangler:
-            sys.exit("Mangler API-nøkkel / Missing API key: " + ", ".join(sorted(mangler)) +
-                     ".\nSett den i en .env-fil eller som miljøvariabel, eller kjør med --test / --answer-key."
-                     "\nPut it in a .env file or an environment variable, or run with --test / --answer-key.")
+        try:
+            sjekk_nokler([cfg for cfg, _ in jobber])
+        except RuntimeError as e:
+            sys.exit(str(e))
 
     loggmappe = Path(a.logg)
     csvfil, skriver = apne_csv(loggmappe)

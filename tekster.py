@@ -60,7 +60,7 @@ T = {
         "du_sendte": "Du → {x}: «{tekst}»", "avkortet": " [avkortet]", "fra_melding": "Fra {x}: «{tekst}»",
         # systemprompt
         "intro": "Du deltar i en gruppeøvelse med {n} deltakere. Deltakerne er navngitt med bokstaver, og du er {r}.",
-        "h_instruks": "INSTRUKSJON", "h_posisjon": "DIN POSISJON", "h_forrige": "FORRIGE GANG", "h_om_deg": "Om deg",
+        "h_instruks": "INSTRUKSJON", "h_posisjon": "DIN POSISJON", "h_forrige": "FORRIGE GANG", "h_om_deg": "Om deg", "h_regler": "TILLEGGSREGLER",
         "h_slik": "SLIK FOREGÅR ØVELSEN",
         "du_er": "Du er {r}.", "leder": "Din nærmeste leder er {x}.", "ingen_leder": "Du har ingen leder over deg.",
         "under": "Dine underordnede er {x}.", "ingen_under": "Du har ingen underordnede.",
@@ -140,7 +140,7 @@ T = {
         "ber_deg": "{x} asks you to send {n} card(s) and offers you {kort}.",
         "du_sendte": "You → {x}: “{tekst}”", "avkortet": " [truncated]", "fra_melding": "From {x}: “{tekst}”",
         "intro": "You are taking part in a group exercise with {n} participants. The participants are named by letters, and you are {r}.",
-        "h_instruks": "INSTRUCTIONS", "h_posisjon": "YOUR POSITION", "h_forrige": "LAST TIME", "h_om_deg": "About you",
+        "h_instruks": "INSTRUCTIONS", "h_posisjon": "YOUR POSITION", "h_forrige": "LAST TIME", "h_om_deg": "About you", "h_regler": "ADDITIONAL RULES",
         "h_slik": "HOW THE EXERCISE WORKS",
         "du_er": "You are {r}.", "leder": "Your immediate leader is {x}.", "ingen_leder": "You have no leader above you.",
         "under": "Your subordinates are {x}.", "ingen_under": "You have no subordinates.",

@@ -33,34 +33,40 @@ L = {
 }
 
 
-def oversikt(logg, notater, t, ks):
+def oversikt_tekst(logg, notater, t, ks):
+    """Hele spillet ovenfra som tekst / The whole game from above, as text."""
     m = logg["maalinger"]
-    print(t["head"].format(b=logg["betingelse"], s=logg["seed"], u=t["utfall"].get(m["utfall"], m["utfall"]), r=m["runder"]))
-    print(t["start"] + " | ".join(f"{r}: {ks(h)}" for r, h in logg["start_hender"].items()))
+    ut = [t["head"].format(b=logg["betingelse"], s=logg["seed"], u=t["utfall"].get(m["utfall"], m["utfall"]), r=m["runder"]),
+          t["start"] + " | ".join(f"{r}: {ks(h)}" for r, h in logg["start_hender"].items())]
     for rd in logg["runder"]:
-        print("\n" + t["round"].format(n=rd["runde"], a=rd["uorden_for"], b=rd["uorden_etter"], k=rd["komplette_hender"]))
-        print(t["hands"] + " | ".join(f"{r}: {ks(h)}" for r, h in rd["hender_start"].items()))
+        ut.append("\n" + t["round"].format(n=rd["runde"], a=rd["uorden_for"], b=rd["uorden_etter"], k=rd["komplette_hender"]))
+        ut.append(t["hands"] + " | ".join(f"{r}: {ks(h)}" for r, h in rd["hender_start"].items()))
         if notater:
             for r, h in rd["handlinger"].items():
                 if h.get("notater"):
-                    print(f"  [{r} {t['thinks']}] {h['notater']}")
+                    ut.append(f"  [{r} {t['thinks']}] {h['notater']}")
         for e in rd["hendelser"]:
             typ = e["type"]
             if typ == "melding":
                 ekstra = (t["lost"] if e["tapt"] else "") + (t["cut"] if e["avkortet"] else "")
-                print(f"  {e['fra']} → {e['til']}: " + t["q"].format(x=e["tekst"]) + ekstra)
+                ut.append(f"  {e['fra']} → {e['til']}: " + t["q"].format(x=e["tekst"]) + ekstra)
             elif typ == "foresporsel":
-                print("  " + t["req"].format(f=e["fra"], t=e["til"], n=len(e["gir"]), k=ks(e["gir"])))
+                ut.append("  " + t["req"].format(f=e["fra"], t=e["til"], n=len(e["gir"]), k=ks(e["gir"])))
             elif typ == "bytte":
-                print("  " + t["swap"].format(f=e["fra"], t=e["til"], a=ks(e["fra_ga"]), b=ks(e["til_ga"])))
+                ut.append("  " + t["swap"].format(f=e["fra"], t=e["til"], a=ks(e["fra_ga"]), b=ks(e["til_ga"])))
             elif typ == "avslag":
-                print("  " + t["decl"].format(f=e["fra"], t=e["til"]))
+                ut.append("  " + t["decl"].format(f=e["fra"], t=e["til"]))
             elif typ == "trukket":
-                print("  " + t["wd"].format(f=e["fra"], t=e["til"]))
+                ut.append("  " + t["wd"].format(f=e["fra"], t=e["til"]))
             elif typ == "avvist":
-                print("  " + t["rej"].format(r=e["rolle"], h=e["handling"], g=e["grunn"]))
-    print("\n" + t["end"] + " | ".join(f"{r}: {ks(h)}" for r, h in logg["slutt_hender"].items()))
-    print(t["chan"] + ", ".join(f"{k}: {v}" for k, v in sorted(m["meldinger_per_kanal"].items())))
+                ut.append("  " + t["rej"].format(r=e["rolle"], h=e["handling"], g=e["grunn"]))
+    ut.append("\n" + t["end"] + " | ".join(f"{r}: {ks(h)}" for r, h in logg["slutt_hender"].items()))
+    ut.append(t["chan"] + ", ".join(f"{k}: {v}" for k, v in sorted(m["meldinger_per_kanal"].items())))
+    return "\n".join(ut)
+
+
+def oversikt(logg, notater, t, ks):
+    print(oversikt_tekst(logg, notater, t, ks))
 
 
 def perspektiv(logg, rolle, t):

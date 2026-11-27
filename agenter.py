@@ -67,6 +67,10 @@ def systemprompt(spill, r):
     if felles.get("tekst"):
         deler.append(felles.get("overskrift", "Tillegg").upper() + "\n" + felles["tekst"].strip())
 
+    tilleggsregler = [str(x).strip() for x in (cfg.get("tilleggsregler") or []) if str(x).strip()]
+    if tilleggsregler:
+        deler.append(t("h_regler") + "\n" + "\n".join(f"{i}. {x}" for i, x in enumerate(tilleggsregler, 1)))
+
     rolle_cfg = (cfg.get("roller") or {}).get(r) or {}
     if rolle_cfg.get("tillegg"):
         deler.append(rolle_cfg.get("tillegg_overskrift", t("h_om_deg")).upper() + "\n" + rolle_cfg["tillegg"].strip())

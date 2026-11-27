@@ -14,6 +14,7 @@ This guide explains how the program works, so you can change it, extend it and d
 | `byraakrat.py` | The answer key: an algorithm with full overview that plays by the same rules. |
 | `konfig.py` | Reads condition files, with inheritance. |
 | `oppsummer.py` / `summarize.py`, `vis_spill.py` / `show_game.py` | Analysis and reading of logs. |
+| `improve.py` | The rule-learning loop: play, let a proposer agent add one rule, play again (see README). The proposer's instructions are at the top of the file. |
 | `replay.html` | The replay page. It only reads log files; it has no connection to the program. |
 
 ### One round, step by step
@@ -53,6 +54,8 @@ tilleggsinstruks:                        # extra text for all seven agents
   overskrift: Our working agreement
   tekst: |
     Anything you want every agent to be told.
+tilleggsregler:                          # extra rules for all seven agents, shown as a numbered list
+  - A leader answers every message from a subordinate in the same round.
 ```
 
 Every setting is explained (in Norwegian) in `betingelser/grunnbetingelse.yaml`. The glossary below translates the names.
@@ -96,6 +99,7 @@ The two existing classes show how to handle retries, token counting and answers 
 - **Communication.** Limit message length, limit messages per round, or make some messages disappear (`regler: maks_tegn_per_melding`, `maks_meldinger_per_runde`, `tap_sannsynlighet`).
 - **Memory.** Let agents only remember the last few rounds (`hukommelse_runder: 3`).
 - **Learning.** Give the agents a previous game and its debrief before they play again (`forhistorie`, see `betingelser/andre_forsok.yaml`).
+- **Learning a rule.** Let a proposer agent add one rule at a time after each failed game (`improve.py`). Does a stronger proposer write better rules (`proposer_model=`)? Do the rules still help with another card deal?
 - **Analysis.** The logs are plain JSON. Measure something new: who becomes a bottleneck, how information travels, how often agents repeat themselves.
 
 Run each condition several times, with `--games 5` for example. Language models give different courses from one run to the next, so one game is an anecdote, not a finding.
@@ -124,6 +128,15 @@ Each entry in `hendelser` has a `type`:
 
 Cards are always stored under their Norwegian names, whatever language the game was played in.
 
+## Running the tests
+
+The tests use the random test agents, so they need no API key:
+
+```bash
+pip install pytest
+python -m pytest
+```
+
 ## Glossary (Norwegian → English)
 
 | Norwegian | English |
@@ -150,3 +163,4 @@ Cards are always stored under their Norwegian names, whatever language the game 
 | kortomtale_oppover | messages upwards that mention card values |
 | utdeling: tilfeldig, maks_spredning, manuell | deal: random, maximum spread, manual |
 | arver | inherits from |
+| tilleggsregler | additional rules |

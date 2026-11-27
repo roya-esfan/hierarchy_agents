@@ -71,6 +71,13 @@ maal_kjent_for: [A]
 #     tillegg: "Tekst om personlighet eller lederstil som legges til A sin instruks."
 roller: {}
 
+# --- Tilleggsregler: ekstra regler som alle sju agentene får ------------------
+# Vises nummerert under «TILLEGGSREGLER» i instruksen. improve.py fyller listen
+# når regelforslag-agenten legger til en regel. Eksempel:
+# tilleggsregler:
+#   - En leder svarer på meldinger fra sine underordnede samme runde.
+tilleggsregler: []
+
 # --- Forhistorie: et tidligere spill som agentene «husker» --------------------
 # kilde: en loggfil eller en loggmappe (da brukes det nyeste spillet i mappen).
 # innhold: plenum = alle hører alles debriefsvar; egen = hver agent får bare sitt eget svar.

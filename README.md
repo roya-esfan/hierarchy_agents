@@ -80,6 +80,26 @@ The `examples/` folder contains:
 - **`demo_patched_procedure_seed1.json`**: a full game with the patched procedure, played by Claude Haiku. Look at round 2 (A’s plan), round 24 (a finished leader lends a card for the first time) and the debrief.
 - **`answer_key_seed1.json`** and **`answer_key_seed2.json`**: the answer key solving card deals 1 and 2.
 
+## Learning a rule
+
+Can the agents learn from their mistakes if someone adds a rule for them? In this loop the agents play, and a **separate proposer agent** reads the whole game: the cards, the messages, every agent's private notes and the debrief. It then proposes **one new rule** of at most one sentence. The rule may add to or specify the existing rules, but it may never contradict or remove them, and it may not give away the solution. The agents then play again with the same cards and the added rule, without any memory of the earlier game. You decide how many times to repeat this, and you can reword or remove a rule before it is played.
+
+**[Open the rule-learning notebook in Google Colab](https://colab.research.google.com/github/roya-esfan/hierarchy_agents/blob/main/notebooks/HIERARCHY_rule_learning_colab.ipynb)**. It can also continue from a game you have already played: upload the game log, or a zip of your `logger` folder.
+
+On your own computer, the same steps are available in Python:
+
+```python
+from improve import Experiment
+
+exp = Experiment.new("betingelser/en/grunnbetingelse.yaml", seed=1, model="claude-haiku-5-5")
+exp.play()       # a game with the original rules
+exp.propose()    # the proposer adds one rule
+exp.play()       # play again with that rule; repeat propose() and play() as you like
+exp.summary()
+```
+
+Each experiment is saved in its own folder in `experiments/`, with every game (`game_00.json`, `game_01.json`, …, which open in `replay.html`), every proposal with exactly what the proposer was sent, and a summary table. Add `test=True` to try it for free with random test agents and a dummy rule.
+
 ## Cost and rate limits
 
 A full game takes roughly 100–250 API calls and 0.5–3 million input tokens. What that costs depends on the provider and model, so check their current prices before running series of games.
