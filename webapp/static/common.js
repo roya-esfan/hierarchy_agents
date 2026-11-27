@@ -64,16 +64,21 @@ function orgChart(container, { pick = null, selected = null } = {}) {
       pick(b.dataset.role, b);
     }));
   }
+  // One line per subordinate, to its leader. The lines are made once and only moved when the layout
+  // changes, so a line that is lighting up keeps its animation.
+  const svg = container.querySelector("svg");
+  svg.innerHTML = Object.keys(LEADER).map((r) => `<line data-to="${r}"/>`).join("");
   const draw = () => {
     const box = container.getBoundingClientRect();
     const centre = (r) => {
       const n = container.querySelector(`[data-role="${r}"]`).getBoundingClientRect();
       return [n.left + n.width / 2 - box.left, n.top + n.height / 2 - box.top];
     };
-    container.querySelector("svg").innerHTML = Object.entries(LEADER).map(([r, leader]) => {
+    Object.entries(LEADER).forEach(([r, leader]) => {
       const [x1, y1] = centre(leader), [x2, y2] = centre(r);
-      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
-    }).join("");
+      const line = svg.querySelector(`[data-to="${r}"]`);
+      Object.entries({ x1, y1, x2, y2 }).forEach(([k, v]) => line.setAttribute(k, v));
+    });
   };
   draw();
   new ResizeObserver(draw).observe(container);
@@ -87,6 +92,16 @@ function orgChart(container, { pick = null, selected = null } = {}) {
         node.setAttribute("aria-label", cards ? `${r}: ${cardNames(cards)}` : r);
       });
       draw();
+    },
+    flash(pairs) {
+      (pairs || []).forEach(([a, b]) => {
+        const sub = LEADER[a] === b ? a : LEADER[b] === a ? b : null;
+        const line = sub && svg.querySelector(`[data-to="${sub}"]`);
+        if (!line) return;
+        line.classList.remove("swap");
+        line.getBoundingClientRect();          // restart the animation if it is still running
+        line.classList.add("swap");
+      });
     },
   };
 }

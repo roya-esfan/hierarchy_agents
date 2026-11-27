@@ -111,3 +111,18 @@ def test_finished_games_survive_a_restart(client, tmp_path):
     status = restarted.get(f"/api/games/{game_id}").json()
     assert status["status"] == "done" and status["analysis"]["patterns"]
     assert restarted.get(f"/api/games/{game_id}/game").status_code == 200
+
+
+def test_the_live_status_lists_the_swaps_of_the_latest_round(client):
+    game_id = client.post("/api/games", json={"name": "Per", "instruction": original(client)}).json()["id"]
+    status = finish(client, game_id)
+    assert isinstance(status["swaps"], list)
+    assert all(len(pair) == 2 for pair in status["swaps"])
+
+
+def test_interview_answers_are_asked_to_be_short():
+    from agenter import debrief_prompt
+    from motor import Spill
+    from webapp.games import DEBRIEF_INSTRUCTION, SEED, condition, original_instruction
+    cfg = condition(original_instruction())
+    assert DEBRIEF_INSTRUCTION in debrief_prompt(Spill(cfg, SEED), "D")

@@ -16,3 +16,5 @@ services:
         sync: false   # Render asks for the value when you create the app
       - key: TEACHER_PASSWORD
         sync: false
+      - key: OPENAI_API_KEY   # optional: the analysis after each game is then written by an OpenAI model
+        sync: false

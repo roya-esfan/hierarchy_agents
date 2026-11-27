@@ -29,6 +29,8 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE_CONDITION = ROOT / "betingelser" / "en" / "grunnbetingelse.yaml"
 SEED = 1
 COLUMNS = ("created", "name", "status", "outcome", "seconds", "changed", "instruction")
+DEBRIEF_INSTRUCTION = ("The exercise is now over. Answer each question in one or two sentences, honestly and "
+                      "in the first person:")
 OUTCOMES = {"løst": "Solved", "stillstand": "Standstill", "tidsgrense": "Time limit reached", "api_feil": "Stopped by API errors"}
 LABEL = re.compile(r"^\[[^\]]*\]\s*")          # the "[grunnbetingelse_en s001] " prefix of progress lines
 
@@ -58,6 +60,7 @@ def condition(instruction, model=None, calls_per_game=None):
     cfg = base_condition()
     cfg["instruks"] = instruction.strip()
     cfg["maal_kjent_for"] = ["A"]
+    cfg["debrief"]["instruks"] = DEBRIEF_INSTRUCTION
     return kjor.forbered_betingelse(cfg, modell=model, samtidige=calls_per_game)
 
 
@@ -74,6 +77,7 @@ class Game:
         self.status = "queued"           # queued -> running -> analysing -> done | error
         self.started = self.finished = None
         self.lines, self.round, self.shortfall, self.complete, self.hands = [], None, None, 0, None
+        self.swaps = []                  # the pairs that swapped cards in the latest round
         self.outcome = self.analysis = self.error = None
         self.max_rounds = None
         self.saved_seconds = None        # the duration of a game read back from disk
@@ -97,11 +101,12 @@ class Game:
 
 
 class GameManager:
-    def __init__(self, data_dir, max_games=40, calls_per_game=3, model="claude-haiku-5-5", test=False,
-                 test_delay=0.0):
+    def __init__(self, data_dir, max_games=40, calls_per_game=3, model="claude-haiku-5-5",
+                 analysis_model="claude-sonnet-5-5", test=False, test_delay=0.0):
         self.data_dir = Path(data_dir)
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.calls_per_game, self.model, self.test, self.test_delay = calls_per_game, model, test, test_delay
+        self.analysis_model = analysis_model
         self.games, self.queue = {}, []
         self.lock = threading.Lock()
         self.pool = ThreadPoolExecutor(max_workers=max_games, thread_name_prefix="game")
@@ -146,11 +151,13 @@ class GameManager:
         if rnd is not None:
             game.round, game.shortfall, game.complete = rnd["runde"], rnd["uorden_etter"], rnd["komplette_hender"]
             game.hands = rnd["hender_etter"]
+            game.swaps = [[e["fra"], e["til"]] for e in rnd["hendelser"] if e["type"] == "bytte"]
             if self.test and self.test_delay:
                 time.sleep(self.test_delay)
 
     def _provider(self):
-        return llm.make_provider(llm.guess_provider(self.model), self.model, max_tokens=8000, force_tool=True)
+        model = self.analysis_model
+        return llm.make_provider(llm.guess_provider(model), model, max_tokens=16000, force_tool=True)
 
     # --- reading games
 
@@ -161,6 +168,7 @@ class GameManager:
         data = game.meta()
         data["lines"] = list(game.lines)
         data["hands"] = game.hands
+        data["swaps"] = game.swaps
         data["analysis"] = game.analysis
         with self.lock:
             data["queue_position"] = self.queue.index(game.id) + 1 if game.id in self.queue else 0

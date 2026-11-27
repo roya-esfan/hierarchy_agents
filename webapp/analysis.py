@@ -17,10 +17,16 @@ correct each other's errors. Also check whether the agents followed their instru
 made up rules of their own that became barriers.
 
 - Be an objective observer: describe what happened and what it led to.
-- Back up each pattern with concrete evidence: a short quote from an agent's notes or messages, or a \
-specific action, with the round and the agent. A small behaviour belongs in your analysis when it had \
-large consequences: show how it led to the bigger problem. Leave out details that did not matter for the outcome.
-- Each pattern: a short headline and one or two sentences.
+- Back up each pattern with one piece of evidence: a short quote from an agent's notes or messages (at most \
+about 25 words), or a specific action, with the agent and the round. A small behaviour belongs in your \
+analysis when it had large consequences: show how it led to the bigger problem. Leave out details that did \
+not matter for the outcome.
+- Write so that someone who knows the rules but did not watch the game understands it at once. Use plain, \
+everyday words and short sentences. Avoid jargon and technical terms (such as "hub", "protocol", \
+"deadlock", "state", "off-target" or "endgame"): say what the agents did, for example "B kept asking \
+for the same card" or "A never learned what D was holding".
+- Each pattern: a headline of at most eight words that says what happened, and one or two sentences on \
+what it led to.
 - Do not suggest how to solve the task.
 - Write in English.
 
@@ -41,10 +47,10 @@ ANALYSIS_TOOL = {
                     "type": "object",
                     "required": ["headline", "explanation", "evidence"],
                     "properties": {
-                        "headline": {"type": "string", "description": "A short headline."},
+                        "headline": {"type": "string", "description": "What happened, in at most eight plain words."},
                         "explanation": {"type": "string", "description": "One or two sentences: the pattern and what it led to."},
                         "evidence": {"type": "string",
-                                     "description": "A short quote or a specific action, with the round and the agent."},
+                                     "description": "One short quote or one specific action, with the agent and the round, e.g. 'D, round 5: \"...\"'."},
                     },
                 },
             },

@@ -16,13 +16,15 @@ only knows two methods, which every provider implements:
     "avkuttet" answers cut off by the token limit, "stopp" stop reason, "tekst" any free text
     the model wrote, "feil" error message or None.
 
-Adding a provider (OpenAI, a local model, ...):
+Adding a provider (a local model, ...):
     1. Write a class with `act` and `reply` like the two below.
     2. Add it to PROVIDERS at the bottom, and to guess_provider() if its model names are recognisable.
     3. Use it with `leverandor: <name>` in a condition file, or `--provider <name>` on the command line.
 """
+import json
 import os
 import random
+import re
 import time
 from pathlib import Path
 
@@ -207,11 +209,75 @@ class GoogleProvider:
         return self._usage(r, info), info
 
 
+# ----------------------------------------------------------------------------- OpenAI
+
+class OpenAIProvider:
+    """GPT models through the OpenAI API (Chat Completions). Key: OPENAI_API_KEY."""
+    key_names = ("OPENAI_API_KEY",)
+
+    def __init__(self, model, max_tokens=8000, temperature=None, force_tool=True, debrief_max_tokens=4000):
+        import openai
+        self.client = openai.OpenAI(api_key=clean_key(self.key_names), max_retries=5)
+        self.model, self.max_tokens, self.temperature = model, max_tokens, temperature
+        self.force_tool, self.debrief_max_tokens = force_tool, debrief_max_tokens
+
+    def _call(self, max_tokens, system, prompt, info, **kw):
+        if self.temperature is not None:
+            kw["temperature"] = self.temperature
+        info["kall"] += 1
+        r = self.client.chat.completions.create(
+            model=self.model, max_completion_tokens=max_tokens,
+            messages=[{"role": "system", "content": system}, {"role": "user", "content": prompt}], **kw)
+        if r.usage:
+            info["inn"] += r.usage.prompt_tokens or 0
+            info["ut"] += r.usage.completion_tokens or 0
+        choice = r.choices[0]
+        info["stopp"] = choice.finish_reason
+        info["avkuttet"] += int(choice.finish_reason == "length")
+        return choice.message
+
+    def act(self, system, prompt, tool, reminder=""):
+        info = _info(self.model)
+        function = {"type": "function", "function": {
+            "name": tool["name"], "description": tool["description"], "parameters": tool["input_schema"]}}
+        kw = {"tools": [function]}
+        if self.force_tool:
+            kw["tool_choice"] = {"type": "function", "function": {"name": tool["name"]}}
+        content = prompt
+        for _ in range(2):  # one more try if the model answers without the tool
+            try:
+                message = self._call(self.max_tokens, system, content, info, **kw)
+            except Exception as e:
+                info["feil"] = f"{type(e).__name__}: {e}"
+                return {}, info
+            info["tekst"] += message.content or ""
+            for call in message.tool_calls or []:
+                if call.function.name == tool["name"]:
+                    try:
+                        return json.loads(call.function.arguments or "{}"), info
+                    except ValueError as e:
+                        info["feil"] = f"the tool arguments were not valid JSON: {e}"
+                        return {}, info
+            content = prompt + "\n\n" + reminder
+        info["feil"] = "no tool call"
+        return {}, info
+
+    def reply(self, system, prompt):
+        info = _info(self.model)
+        try:
+            message = self._call(self.debrief_max_tokens, system, prompt, info)
+        except Exception as e:
+            info["feil"] = f"{type(e).__name__}: {e}"
+            return "", info
+        return message.content or "", info
+
+
 # ----------------------------------------------------------------------------- registry
 
 PROVIDERS = {
     "anthropic": AnthropicProvider,
     "google": GoogleProvider,
+    "openai": OpenAIProvider,
 }
 
 
@@ -221,6 +287,8 @@ def guess_provider(model):
         return "anthropic"
     if m.startswith("gemini") or m.startswith("models/gemini"):
         return "google"
+    if m.startswith("gpt") or re.match(r"o\d", m):
+        return "openai"
     return None
 
 

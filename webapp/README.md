@@ -55,6 +55,14 @@ sets most of it up by itself.
 4. Click **Deploy Blueprint**. After a few minutes the service is **Live**. Its address is at the top
    of the service page, like `https://hierarchy-xxxx.onrender.com`. Give students that link.
 
+**Your teacher page** is the same address with `/teacher` at the end, e.g.
+`https://hierarchy-xxxx.onrender.com/teacher`. Log in with the `TEACHER_PASSWORD` you chose. Students
+are not shown a link to it.
+
+The agents play with Claude Haiku (`MODEL`). The analysis after each game is one call to a stronger
+model (`ANALYSIS_MODEL`): OpenAI's `gpt-6.2-sol` if you add your OpenAI key as `OPENAI_API_KEY` under
+**Environment**, otherwise Claude Sonnet. Set `ANALYSIS_MODEL` to choose another model, e.g. `gpt-6.2-astra`.
+
 To get changes from GitHub later: open the service → **Manual Deploy → Deploy latest commit**. Render never
 deploys by itself, because a deploy restarts the app and deletes the games saved on it. You change the key,
 the password or the settings below under **Environment**.

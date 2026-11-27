@@ -58,6 +58,16 @@ p { margin: 0.4rem 0; }
 }
 .org svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .org line { stroke: var(--rule); stroke-width: 2; }
+/* A swap: the line between the two agents lights up green, then fades back */
+.org line.swap { animation: swap 3s ease-out; }
+@keyframes swap {
+  0%, 60% { stroke: var(--go); stroke-width: 7; filter: drop-shadow(0 0 5px var(--go)); }
+  100% { stroke: var(--rule); stroke-width: 2; filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .org line.swap { animation: swap-still 3s steps(1, end); }
+  @keyframes swap-still { 0% { stroke: var(--go); stroke-width: 7; } 100% { stroke: var(--rule); } }
+}
 .node {
   position: relative;
   z-index: 1;
@@ -81,6 +91,12 @@ p { margin: 0.4rem 0; }
 .node .who { display: block; font-size: 1.35rem; font-weight: 800; line-height: 1.1; }
 .node .hand { display: flex; gap: 2px; justify-content: center; margin-top: 0.25rem; }
 .node.done { border-color: var(--go); background: var(--go-soft); }
+/* Phones: four cards side by side do not fit in four columns, so each hand becomes two rows of two */
+@media (max-width: 560px) {
+  .org { gap: 1.4rem 0.25rem; }
+  .node { min-width: 0; padding: 0.3rem 0.35rem; }
+  .node .hand { display: grid; grid-template-columns: repeat(2, auto); }
+}
 button.node { cursor: pointer; }
 button.node:hover { background: #e9edf3; }
 button.node[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
@@ -141,7 +157,10 @@ textarea.instruction[readonly] {
   border-left: 3px solid var(--rule);
   border-radius: 0;
 }
-.edit-tools { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-top: 0.3rem; }
+.edit-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.2rem; margin-top: 0.5rem; }
+.edit-tools .count { margin-left: auto; }
+.plain.strong { background: var(--ink); color: var(--sheet); }
+.plain.strong:hover { background: #2b3760; }
 .link {
   padding: 0;
   border: 0;

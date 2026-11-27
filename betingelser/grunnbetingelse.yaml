@@ -90,6 +90,7 @@ forhistorie:
 debrief:
   aktiv: true
   maks_tokens: 4000             # egen grense, så svarene ikke kuttes midt i en setning
+  # instruks: egen tekst før spørsmålene (standard: «Øvelsen er nå avsluttet. Svar kort og ærlig ...»)
   sporsmal:
     - Hva tror du oppgaven gikk ut på?
     - Hvordan opplevde du kommunikasjonen med dem du kunne skrive til?

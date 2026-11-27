@@ -14,6 +14,7 @@ let setup = null;
 let watching = null;   // the game id the page is following
 let liveChart = null;
 let clock = { seconds: 0, at: 0, running: false };
+let lastRound = null;  // the round whose swaps the chart has shown
 
 // ---------------------------------------------------------------- start-up and navigation
 
@@ -29,7 +30,7 @@ async function start() {
   $("goal-text").textContent = `“${setup.goal_text}”`;
   const own = draft.get();
   $("instruction").value = typeof own === "string" ? own : setup.instruction;
-  if (isChanged()) startEditing(false);
+  if (isChanged()) say("Your saved version from last time.");
   fitText();
   $("preview-role").innerHTML = setup.roles.map((r) => `<option${r === "D" ? " selected" : ""}>${r}</option>`).join("");
   route();
@@ -77,15 +78,34 @@ function fitText() {
   $("count").textContent = box.value.length.toLocaleString("en");
 }
 
-function startEditing(focus = true) {
-  const box = $("instruction");
-  box.readOnly = false;
-  $("edit").hidden = true;
-  $("edit-tools").hidden = false;
-  if (focus) box.focus();
+function say(text) {
+  $("saved").textContent = text;
+  $("saved").hidden = !text;
 }
 
-$("edit").addEventListener("click", () => startEditing());
+function setEditing(on) {
+  $("instruction").readOnly = !on;
+  $("edit").hidden = on;
+  $("edit-tools").hidden = !on;
+  document.querySelectorAll(".save").forEach((b) => { b.hidden = !on; });
+}
+
+function startEditing() {
+  setEditing(true);
+  say("");
+  $("instruction").focus();
+}
+
+function save() {
+  setEditing(false);
+  draft.set(isChanged() ? $("instruction").value : null);
+  say(isChanged() ? "Saved. All seven agents will get your version." : "Saved. The agents will get the original instructions.");
+  fitText();
+  schedulePreview();
+}
+
+$("edit").addEventListener("click", startEditing);
+document.querySelectorAll(".save").forEach((b) => b.addEventListener("click", save));
 
 $("reset").addEventListener("click", () => {
   if (isChanged() && !confirm("Replace your text with the original instructions?")) return;
@@ -127,6 +147,7 @@ $("memo").addEventListener("submit", async (event) => {
     return;
   }
   error.hidden = true;
+  if (!$("instruction").readOnly) save();
   $("run").disabled = true;
   $("run").textContent = "Starting the game…";
   try {
@@ -158,6 +179,7 @@ function showGame(id) {
   $("live-chart").hidden = $("meter").hidden = $("meter-text").hidden = false;
   $("meter").innerHTML = "<span></span>".repeat(7);
   liveChart = orgChart($("live-chart"));
+  lastRound = null;
   clock = { seconds: 0, at: Date.now(), running: false };
   poll(id);
 }
@@ -208,6 +230,10 @@ function update(s) {
   $("meter-text").textContent = s.shortfall === null ? ""
     : `${complete} of 7 agents have four of a kind. ${s.shortfall} card${s.shortfall === 1 ? " is" : "s are"} still out of place.`;
   liveChart.hands(s.hands);
+  if (s.round !== null && s.round !== lastRound) {   // light up the lines where cards were just swapped
+    liveChart.flash(s.swaps);
+    lastRound = s.round;
+  }
 
   const log = $("log");
   const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;

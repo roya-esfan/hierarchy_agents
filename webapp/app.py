@@ -11,7 +11,9 @@ Then open http://127.0.0.1:8000
 Settings (environment variables; on Render: the service's Environment page):
     ANTHROPIC_API_KEY   the key the games run on
     TEACHER_PASSWORD    password for /teacher (the teacher page is off until it is set)
-    MODEL               default claude-haiku-5-5
+    MODEL               the agents' model, default claude-haiku-5-5
+    OPENAI_API_KEY      if set, the analysis is written by an OpenAI model
+    ANALYSIS_MODEL      the analysis agent's model: default gpt-6.2-sol with OPENAI_API_KEY, else claude-sonnet-5-5
     MAX_GAMES           games that run at the same time, default 40; the rest wait in a queue
     CALLS_PER_GAME      simultaneous API calls per game, default 3
     DATA_DIR            where finished games are saved, default webapp_data
@@ -40,11 +42,13 @@ MAX_INSTRUCTION = 6000
 llm.load_env(Path.cwd(), Path(__file__).resolve().parents[1])
 TEST = os.environ.get("HIERARCHY_TEST") == "1"
 MODEL = os.environ.get("MODEL", "claude-haiku-5-5")
+ANALYSIS_MODEL = os.environ.get("ANALYSIS_MODEL") or (
+    "gpt-6.2-sol" if os.environ.get("OPENAI_API_KEY") else "claude-sonnet-5-5")
 manager = GameManager(
     os.environ.get("DATA_DIR", "webapp_data"),
     max_games=int(os.environ.get("MAX_GAMES", 40)),
     calls_per_game=int(os.environ.get("CALLS_PER_GAME", 3)),
-    model=MODEL, test=TEST, test_delay=float(os.environ.get("TEST_DELAY", 0.4 if TEST else 0)),
+    model=MODEL, analysis_model=ANALYSIS_MODEL, test=TEST, test_delay=float(os.environ.get("TEST_DELAY", 0.4 if TEST else 0)),
 )
 
 app = FastAPI(title="HIERARCHY with AI agents", docs_url=None, redoc_url=None)

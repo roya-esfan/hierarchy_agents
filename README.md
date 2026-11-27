@@ -111,7 +111,7 @@ A full game takes roughly 100–250 API calls and 0.5–3 million input tokens. 
 
 - **Start small.** Use `--answer-key`, then `--max-rounds 10`.
 - **On a free tier,** add `--concurrent 1` so the agents do not all call the API at once. Games then take longer, but stay within the limits.
-- **Model names change.** Check the providers’ model lists: [Gemini](https://ai.google.dev/gemini-api/docs/models) and [Claude](https://docs.claude.com).
+- **Model names change.** Check the providers’ model lists: [Gemini](https://ai.google.dev/gemini-api/docs/models), [Claude](https://docs.claude.com) and [OpenAI](https://platform.openai.com/docs/models).
 
 ## A second game: Win as much as you can
 

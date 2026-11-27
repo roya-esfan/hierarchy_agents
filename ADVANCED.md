@@ -9,7 +9,7 @@ This guide explains how the program works, so you can change it, extend it and d
 | `motor.py` | The game engine. It owns the cards, enforces the channels and exchange rules, rejects illegal actions, and measures progress. No AI here. |
 | `agenter.py` | What each agent sees: the system prompt, the round prompt and the tool it answers with. Also the random test agent. |
 | `tekster.py` | Every text the agents see, in Norwegian and English. |
-| `llm.py` | **Everything that talks to a language model.** Claude and Gemini are implemented here. This is where you add providers. |
+| `llm.py` | **Everything that talks to a language model.** Claude, Gemini and OpenAI are implemented here. This is where you add providers. |
 | `kjor.py` / `run.py` | Runs games, calls the agents in parallel each round and saves the logs. |
 | `byraakrat.py` | The answer key: an algorithm with full overview that plays by the same rules. |
 | `konfig.py` | Reads condition files, with inheritance. |

@@ -180,7 +180,7 @@ def debrief_prompt(spill, r):
     t = spill.t
     return (t("debrief_innledning") + "\n\n" + historikk_tekst(spill, r) +
             "\n\n" + t("debrief_kort", kort=spill.ks(spill.hender[r])) + "\n\n" +
-            t("debrief_sporsmal") + "\n" +
+            (spill.cfg["debrief"].get("instruks") or t("debrief_sporsmal")) + "\n" +
             "\n".join(f"{i}. {s}" for i, s in enumerate(sporsmal, 1)))
 
 
