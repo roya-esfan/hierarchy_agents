@@ -101,7 +101,7 @@ class Game:
 
 
 class GameManager:
-    def __init__(self, data_dir, max_games=40, calls_per_game=3, model="claude-haiku-5-5",
+    def __init__(self, data_dir, max_games=40, calls_per_game=3, model="gpt-6-luna",
                  analysis_model="claude-sonnet-5-5", test=False, test_delay=0.0):
         self.data_dir = Path(data_dir)
         self.data_dir.mkdir(parents=True, exist_ok=True)
