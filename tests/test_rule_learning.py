@@ -50,11 +50,14 @@ def test_loop_play_propose_play(tmp_path):
     exp.summary()
 
     folder = exp.folder
-    for name in ("experiment.json", "game_00.json", "proposal_01.md", "proposal_01_prompt.txt", "game_01.json", "summary.md"):
+    for name in ("experiment.json", "grunnbetingelse_en_s001_game00_original-rules.json",
+                 "grunnbetingelse_en_s001_game00_original-rules_full_game.txt", "proposal_01.md",
+                 "proposal_01_prompt.txt", "grunnbetingelse_en_s001_game01_with-1-rule.json",
+                 "grunnbetingelse_en_s001_game01_with-1-rule_full_game.txt", "summary.md"):
         assert (folder / name).exists(), name
     assert len(exp.rules) == 1
-    first = json.loads((folder / "game_00.json").read_text(encoding="utf-8"))
-    second = json.loads((folder / "game_01.json").read_text(encoding="utf-8"))
+    first = json.loads((folder / exp.games[0]["file"]).read_text(encoding="utf-8"))
+    second = json.loads((folder / exp.games[1]["file"]).read_text(encoding="utf-8"))
     assert first["konfig"]["tilleggsregler"] == []
     assert second["konfig"]["tilleggsregler"] == exp.rules
     assert first["seed"] == second["seed"] == 1
@@ -101,7 +104,8 @@ def test_upload_a_game_log(tmp_path):
     log = json.loads(EXAMPLE.read_text(encoding="utf-8"))
     assert exp.seed == log["seed"]
     assert exp.base["navn"] == log["konfig"]["navn"]
-    assert exp.games[0]["file"] == "game_00.json" and exp.games[0]["rounds"] == log["maalinger"]["runder"]
+    assert exp.games[0]["file"] == "prosedyre_lappet_en_s001_game00_original-rules.json"
+    assert exp.games[0]["rounds"] == log["maalinger"]["runder"]
     exp.propose()
     exp.play()
     assert len(exp.games) == 2
@@ -124,12 +128,40 @@ def test_download_and_upload_an_experiment(tmp_path):
     again = Experiment.from_upload(archive, root=tmp_path / "session2")
     assert again.rules == exp.rules and again.games == exp.games
     again.play()
-    assert (again.folder / "game_01.json").exists()
+    assert (again.folder / "grunnbetingelse_en_s001_game01_with-1-rule.json").exists()
+
+
+def test_export_the_latest_game(tmp_path):
+    exp = new_experiment(tmp_path)
+    exp.play()
+    exp.propose()
+    exp.play()
+    log_file, text_file = exp.export()
+    assert log_file.name == "grunnbetingelse_en_s001_game01_with-1-rule.json"
+    assert text_file.name == "grunnbetingelse_en_s001_game01_with-1-rule_full_game.txt"
+    text = text_file.read_text(encoding="utf-8")
+    assert "[A thinks]" in text and "DEBRIEF" in text
+    assert exp.export(0)[0].name == "grunnbetingelse_en_s001_game00_original-rules.json"
+
+
+def test_export_renames_games_saved_under_the_old_names(tmp_path):
+    exp = new_experiment(tmp_path)
+    exp.play()
+    old = exp.folder / "game_00.json"                       # how games were named before
+    (exp.folder / exp.games[0]["file"]).rename(old)
+    (exp.folder / exp.games[0]["text"]).unlink()
+    exp.games[0]["file"] = old.name
+    del exp.games[0]["text"], exp.games[0]["game"]
+    exp._save()
+    exp = Experiment.load(exp.folder)
+    log_file, text_file = exp.export()
+    assert log_file.name == "grunnbetingelse_en_s001_game00_original-rules.json" and log_file.exists()
+    assert text_file.exists() and not old.exists()
 
 
 def test_proposer_prompt():
     log = json.loads(EXAMPLE.read_text(encoding="utf-8"))
-    games = [{"file": "game_00.json", "rules": 0, "outcome": "tidsgrense", "rounds": 60,
+    games = [{"game": 0, "file": "game_00.json", "rules": 0, "outcome": "tidsgrense", "rounds": 60,
               "shortfall_start": 16, "shortfall_end": 4, "complete_hands": 4}]
     prompt = proposer_prompt(log, [], games)
     assert log["konfig"]["instruks"].strip() in prompt

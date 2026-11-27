@@ -10,13 +10,17 @@ Used by notebooks/HIERARCHY_rule_learning_colab.ipynb, or directly from Python:
     exp.propose()    # the proposer reads that game and adds one rule
     exp.play()       # play again with the new rule
     exp.summary()
+    exp.export()     # the latest game's log and readable text, for downloading
 
 Instead of playing the first game, you can continue from an earlier one:
     exp = Experiment.from_upload("my_game.json")       # a game log, a zip of logs, or an experiment zip
 
 Each experiment is saved in its own folder in experiments/:
     experiment.json            settings, rules and results (the experiment's memory)
-    game_00.json, game_01.json ...   normal game logs; open them in replay.html
+    <condition>_s001_game00_original-rules.json            a normal game log; open it in replay.html
+    <condition>_s001_game00_original-rules_full_game.txt   the same game as readable text: hands,
+                               every agent's private notes, messages, swaps and the debrief
+    <condition>_s001_game01_with-1-rule.json ...           the next games, with the rules added so far
     proposal_01.md ...         the proposer's diagnosis and rule
     proposal_01_prompt.txt ... exactly what the proposer was sent
     summary.md                 a table of all games
@@ -134,7 +138,7 @@ def _mechanics(cfg):
 def _game_line(game):
     rules = "original instructions" if game["rules"] == 0 else \
         "with rule 1" if game["rules"] == 1 else f"with rules 1–{game['rules']}"
-    return (f"{game['file']} ({rules}): {OUTCOMES.get(game['outcome'], game['outcome'])} after {game['rounds']} rounds, "
+    return (f"Game {game['game']:02d} ({rules}): {OUTCOMES.get(game['outcome'], game['outcome'])} after {game['rounds']} rounds, "
             f"{game['shortfall_end']} cards short (of {game['shortfall_start']} at the start)")
 
 
@@ -221,7 +225,10 @@ class Experiment:
     def load(cls, folder):
         """Continue an experiment that is saved in `folder`."""
         folder = Path(folder)
-        return cls(folder, json.loads((folder / "experiment.json").read_text(encoding="utf-8")))
+        state = json.loads((folder / "experiment.json").read_text(encoding="utf-8"))
+        for number, game in enumerate(state["games"]):
+            game.setdefault("game", number)       # experiments saved before games were numbered
+        return cls(folder, state)
 
     @classmethod
     def from_upload(cls, path, model=None, max_rounds=None, concurrent=None, proposer_model=None,
@@ -295,12 +302,19 @@ class Experiment:
         (self.folder / "experiment.json").write_text(json.dumps(self.state, ensure_ascii=False, indent=1),
                                                      encoding="utf-8")
 
+    def _file_stem(self, number, rules):
+        """A file name that says what the game is, e.g. grunnbetingelse_en_s001_game02_with-2-rules."""
+        played = "original-rules" if rules == 0 else f"with-{rules}-rule" + ("s" if rules > 1 else "")
+        return f"{self.base['navn']}_s{self.seed:03d}_game{number:02d}_{played}"
+
     def _add_game(self, log):
-        file = f"game_{len(self.games):02d}.json"
+        number, rules = len(self.games), len(log["konfig"].get("tilleggsregler") or [])
+        stem = self._file_stem(number, rules)
         self.folder.mkdir(parents=True, exist_ok=True)
-        (self.folder / file).write_text(json.dumps(log, ensure_ascii=False, indent=1), encoding="utf-8")
+        (self.folder / f"{stem}.json").write_text(json.dumps(log, ensure_ascii=False, indent=1), encoding="utf-8")
+        (self.folder / f"{stem}_full_game.txt").write_text(transcript(log) + "\n", encoding="utf-8")
         m = log["maalinger"]
-        self.games.append({"file": file, "rules": len(log["konfig"].get("tilleggsregler") or []),
+        self.games.append({"game": number, "file": f"{stem}.json", "text": f"{stem}_full_game.txt", "rules": rules,
                            "outcome": m["utfall"], "rounds": m["runder"], "shortfall_start": m["uorden_start"],
                            "shortfall_end": m["uorden_slutt"], "complete_hands": m["komplette_hender"]})
         self._save()
@@ -325,7 +339,7 @@ class Experiment:
               f"{len(self.rules)} added rule(s), at most {cfg.get('maks_runder', 40)} rounds.", flush=True)
         log = kjor.kjor_spill(cfg, self.seed, modus="test" if self.test else "llm")
         self._add_game(log)
-        print(f"Saved {self.folder / self.games[-1]['file']}")
+        print(f"Saved {self.folder / self.games[-1]['file']}\n  and {self.games[-1]['text']} (readable text)")
 
     def propose(self):
         """Let the proposer read the latest game and add one new rule. Returns the rule, or None if solved."""
@@ -411,7 +425,7 @@ class Experiment:
         rows = ["| Game | Rules used | Outcome | Rounds | Cards short (start → end) | Complete hands |",
                 "|---|---|---|---|---|---|"]
         for g in self.games:
-            rows.append(f"| {g['file']} | {g['rules']} | {OUTCOMES.get(g['outcome'], g['outcome'])} | {g['rounds']} | "
+            rows.append(f"| {g['game']:02d} | {g['rules']} | {OUTCOMES.get(g['outcome'], g['outcome'])} | {g['rounds']} | "
                         f"{g['shortfall_start']} → {g['shortfall_end']} | {g['complete_hands']} |")
         played = self.games[-1]["rules"] if self.games else 0
         rules = [f"{i}. {rule}" + ("" if i <= played else "  *(not played yet)*")
@@ -422,6 +436,23 @@ class Experiment:
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder / "summary.md").write_text(text, encoding="utf-8")
         return text
+
+    def export(self, game=-1):
+        """The log (.json) and the readable text (.txt) of one game, by default the latest.
+        Returns the two file paths, e.g. for files.download() in Colab."""
+        if not self.games:
+            raise RuntimeError("No games yet. Play a game, or upload one, first.")
+        g = self.games[game]
+        stem = self._file_stem(g["game"], g["rules"])
+        if g["file"] != f"{stem}.json":                    # saved under an older, less descriptive name
+            (self.folder / g["file"]).rename(self.folder / f"{stem}.json")
+            g["file"] = f"{stem}.json"
+        if not (self.folder / f"{stem}_full_game.txt").exists():
+            log = json.loads((self.folder / g["file"]).read_text(encoding="utf-8"))
+            (self.folder / f"{stem}_full_game.txt").write_text(transcript(log) + "\n", encoding="utf-8")
+        g["text"] = f"{stem}_full_game.txt"
+        self._save()
+        return [self.folder / g["file"], self.folder / g["text"]]
 
     def zip(self):
         """Pack the experiment folder into a zip file (for downloading), and return its path."""

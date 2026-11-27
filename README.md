@@ -96,9 +96,10 @@ exp.play()       # a game with the original rules
 exp.propose()    # the proposer adds one rule
 exp.play()       # play again with that rule; repeat propose() and play() as you like
 exp.summary()
+exp.export()     # the latest game's log and readable text, with descriptive file names
 ```
 
-Each experiment is saved in its own folder in `experiments/`, with every game (`game_00.json`, `game_01.json`, …, which open in `replay.html`), every proposal with exactly what the proposer was sent, and a summary table. Add `test=True` to try it for free with random test agents and a dummy rule.
+Each experiment is saved in its own folder in `experiments/`, with every game (a `.json` log that opens in `replay.html`, and a readable `_full_game.txt` with every agent's private notes, the messages and the debrief, named like `grunnbetingelse_en_s001_game01_with-1-rule`), every proposal with exactly what the proposer was sent, and a summary table. Add `test=True` to try it for free with random test agents and a dummy rule.
 
 ## Cost and rate limits
 
