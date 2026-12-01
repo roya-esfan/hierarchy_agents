@@ -78,6 +78,7 @@ class Game:
         self.started = self.finished = None
         self.lines, self.round, self.shortfall, self.complete, self.hands = [], None, None, 0, None
         self.swaps = []                  # the pairs that swapped cards in the latest round
+        self.received = {}               # the cards each agent got in those swaps
         self.outcome = self.analysis = self.error = None
         self.max_rounds = None
         self.saved_seconds = None        # the duration of a game read back from disk
@@ -101,7 +102,7 @@ class Game:
 
 
 class GameManager:
-    def __init__(self, data_dir, max_games=40, calls_per_game=3, model="gpt-6-luna",
+    def __init__(self, data_dir, max_games=40, calls_per_game=3, model="claude-haiku-5-5",
                  analysis_model="claude-sonnet-5-5", test=False, test_delay=0.0):
         self.data_dir = Path(data_dir)
         self.data_dir.mkdir(parents=True, exist_ok=True)
@@ -151,7 +152,12 @@ class GameManager:
         if rnd is not None:
             game.round, game.shortfall, game.complete = rnd["runde"], rnd["uorden_etter"], rnd["komplette_hender"]
             game.hands = rnd["hender_etter"]
-            game.swaps = [[e["fra"], e["til"]] for e in rnd["hendelser"] if e["type"] == "bytte"]
+            swaps = [e for e in rnd["hendelser"] if e["type"] == "bytte"]
+            game.swaps = [[e["fra"], e["til"]] for e in swaps]
+            game.received = {}
+            for e in swaps:
+                game.received.setdefault(e["fra"], []).extend(e["til_ga"])
+                game.received.setdefault(e["til"], []).extend(e["fra_ga"])
             if self.test and self.test_delay:
                 time.sleep(self.test_delay)
 
@@ -169,6 +175,7 @@ class GameManager:
         data["lines"] = list(game.lines)
         data["hands"] = game.hands
         data["swaps"] = game.swaps
+        data["received"] = game.received
         data["analysis"] = game.analysis
         with self.lock:
             data["queue_position"] = self.queue.index(game.id) + 1 if game.id in self.queue else 0

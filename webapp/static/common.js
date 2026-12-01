@@ -83,11 +83,21 @@ function orgChart(container, { pick = null, selected = null } = {}) {
   draw();
   new ResizeObserver(draw).observe(container);
   return {
-    hands(hands) {
+    // `received`: the cards each agent just got in a swap; they light up. A hand is only redrawn when
+    // its cards change, so a card that is lighting up keeps its animation while the page polls.
+    hands(hands, received = {}) {
       ROLES.forEach((r) => {
         const node = container.querySelector(`[data-role="${r}"]`);
         const cards = hands ? hands[r] : null;
-        node.querySelector(".hand").innerHTML = cards ? sortCards(cards).map((c) => `<span class="card">${CARD[c] || c}</span>`).join("") : "";
+        const key = cards ? sortCards(cards).join(",") : "";
+        if (node.dataset.cards === key) return;
+        node.dataset.cards = key;
+        const fresh = [...(received[r] || [])];
+        node.querySelector(".hand").innerHTML = cards ? sortCards(cards).map((c) => {
+          const i = fresh.indexOf(c);
+          if (i >= 0) fresh.splice(i, 1);
+          return `<span class="card${i >= 0 ? " new" : ""}">${CARD[c] || c}</span>`;
+        }).join("") : "";
         node.classList.toggle("done", isComplete(cards));
         node.setAttribute("aria-label", cards ? `${r}: ${cardNames(cards)}` : r);
       });

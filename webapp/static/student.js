@@ -229,7 +229,7 @@ function update(s) {
   $("meter").setAttribute("aria-label", `${complete} of 7 agents have four of a kind`);
   $("meter-text").textContent = s.shortfall === null ? ""
     : `${complete} of 7 agents have four of a kind. ${s.shortfall} card${s.shortfall === 1 ? " is" : "s are"} still out of place.`;
-  liveChart.hands(s.hands);
+  liveChart.hands(s.hands, s.received);              // the cards just received light up
   if (s.round !== null && s.round !== lastRound) {   // light up the lines where cards were just swapped
     liveChart.flash(s.swaps);
     lastRound = s.round;

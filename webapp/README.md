@@ -1,7 +1,7 @@
 # The student web app
 
 A web page where students rewrite the instructions for the seven agents, run one game with
-OpenAI's GPT-6 Luna, and watch it live. Afterwards they see a short analysis of the main patterns, the agents'
+Claude Haiku, and watch it live. Afterwards they see a short analysis of the main patterns, the agents'
 answers in the debrief interviews, and the whole game round by round. You see every game at `/teacher`.
 
 - The page shows the original instructions. Students click **Change** and can edit them, add to them, or
@@ -59,10 +59,9 @@ sets most of it up by itself.
 `https://hierarchy-xxxx.onrender.com/teacher`. Log in with the `TEACHER_PASSWORD` you chose. Students
 are not shown a link to it.
 
-The agents play with OpenAI's `gpt-6-luna` (`MODEL`), so the app needs your OpenAI key as `OPENAI_API_KEY`
-under **Environment**. The analysis after each game is one call to a stronger model (`ANALYSIS_MODEL`,
-default `gpt-6.2-sol`). Set `MODEL` to `claude-haiku-5-5` to play with Claude instead (that needs
-`ANTHROPIC_API_KEY`), and `ANALYSIS_MODEL` to choose another analysis model, e.g. `gpt-6.2-astra`.
+The agents play with Claude Haiku (`MODEL`). The analysis after each game is one call to a stronger
+model (`ANALYSIS_MODEL`): OpenAI's `gpt-6.2-sol` if you add your OpenAI key as `OPENAI_API_KEY` under
+**Environment**, otherwise Claude Sonnet. Set `ANALYSIS_MODEL` to choose another model, e.g. `gpt-6.2-astra`.
 
 To get changes from GitHub later: open the service → **Manual Deploy → Deploy latest commit**. Render never
 deploys by itself, because a deploy restarts the app and deletes the games saved on it. You change the key,

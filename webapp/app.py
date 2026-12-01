@@ -11,7 +11,7 @@ Then open http://127.0.0.1:8000
 Settings (environment variables; on Render: the service's Environment page):
     ANTHROPIC_API_KEY   the key the games run on
     TEACHER_PASSWORD    password for /teacher (the teacher page is off until it is set)
-    MODEL               the agents' model, default gpt-6-luna (OpenAI; needs OPENAI_API_KEY)
+    MODEL               the agents' model, default claude-haiku-5-5
     OPENAI_API_KEY      if set, the analysis is written by an OpenAI model
     ANALYSIS_MODEL      the analysis agent's model: default gpt-6.2-sol with OPENAI_API_KEY, else claude-sonnet-5-5
     MAX_GAMES           games that run at the same time, default 40; the rest wait in a queue
@@ -41,7 +41,7 @@ MAX_INSTRUCTION = 6000
 
 llm.load_env(Path.cwd(), Path(__file__).resolve().parents[1])
 TEST = os.environ.get("HIERARCHY_TEST") == "1"
-MODEL = os.environ.get("MODEL", "gpt-6-luna")
+MODEL = os.environ.get("MODEL", "claude-haiku-5-5")
 ANALYSIS_MODEL = os.environ.get("ANALYSIS_MODEL") or (
     "gpt-6.2-sol" if os.environ.get("OPENAI_API_KEY") else "claude-sonnet-5-5")
 manager = GameManager(

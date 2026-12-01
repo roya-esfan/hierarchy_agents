@@ -118,6 +118,7 @@ def test_the_live_status_lists_the_swaps_of_the_latest_round(client):
     status = finish(client, game_id)
     assert isinstance(status["swaps"], list)
     assert all(len(pair) == 2 for pair in status["swaps"])
+    assert set(status["received"]) == {r for pair in status["swaps"] for r in pair}
 
 
 def test_interview_answers_are_asked_to_be_short():

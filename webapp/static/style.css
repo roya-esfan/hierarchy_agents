@@ -64,9 +64,17 @@ p { margin: 0.4rem 0; }
   0%, 60% { stroke: var(--go); stroke-width: 7; filter: drop-shadow(0 0 5px var(--go)); }
   100% { stroke: var(--rule); stroke-width: 2; filter: none; }
 }
+/* ...and the cards that changed hands light up in the same green */
+.card.new { animation: card-new 3s ease-out; }
+@keyframes card-new {
+  0%, 60% { background: var(--go); border-color: var(--go); color: #fff; box-shadow: 0 0 6px var(--go); }
+  100% { background: var(--sheet); border-color: var(--rule); color: inherit; box-shadow: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .org line.swap { animation: swap-still 3s steps(1, end); }
   @keyframes swap-still { 0% { stroke: var(--go); stroke-width: 7; } 100% { stroke: var(--rule); } }
+  .card.new { animation: card-still 3s steps(1, end); }
+  @keyframes card-still { 0% { background: var(--go); color: #fff; } 100% { background: var(--sheet); color: inherit; } }
 }
 .node {
   position: relative;
